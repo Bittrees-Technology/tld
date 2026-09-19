@@ -26,3 +26,5 @@ h1,h2,h3{letter-spacing:normal}
 @media(max-width:1180px){.auth-layout{gap:28px}.account-facts>div{grid-template-columns:1fr;gap:3px}.access-accounts{margin-left:0}}
 @media(max-width:680px){.auth-layout{grid-template-columns:1fr;gap:24px;margin-top:0}.signin.auth-panel{padding:24px}.access-details{padding:0 4px}.account-facts>div{grid-template-columns:130px 1fr;gap:12px}.access-accounts{margin-left:142px}}
 @media(max-width:400px){.account-facts>div{grid-template-columns:1fr;gap:3px}.access-accounts{margin-left:0}}
+
+.member-wallet{display:flex;flex-direction:column;gap:5px;min-width:0}.member-wallet strong{font-size:14px;overflow-wrap:anywhere}.member-wallet .address{font-size:12px;overflow-wrap:anywhere}

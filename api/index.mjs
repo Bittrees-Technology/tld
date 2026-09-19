@@ -1,3 +1,4 @@
+import {memberNames} from '../lib/member-names.mjs';
 import {prepareCapital,submitCapital} from '../lib/capital-actions.mjs';
 import {verifyWalletMessage} from '../lib/signatures.mjs';
 import {generateTypedData} from '@safe-global/protocol-kit';
@@ -62,6 +63,11 @@ export default async function handler(req,res){
  if(session.principal===ROOT)await verifyRoot();
  const sources=await membershipSources(),member=memberships(session.principal,sources),access=await accessFor(sql,state.document,session.principal,member);
  if(!access.read)throw fail('Access is paused, revoked, or no longer verified.',403);
+ if(route==='members/names'&&req.method==='POST'){
+ const allowed=new Set([ROOT,...state.document.grants.map(g=>g.principal),...state.document.blocks.map(b=>b.principal),...sources.flatMap(s=>[...s.owners,...s.proposers.map(p=>p.address)])].map(a=>a.toLowerCase()));
+ if(!Array.isArray(body.addresses)||body.addresses.length>20||body.addresses.some(a=>typeof a!=='string'||!/^0x[a-f0-9]{40}$/i.test(a)||!allowed.has(a.toLowerCase())))throw fail('Choose up to 20 member wallets');
+ return send(200,{names:await memberNames([...new Set(body.addresses.map(a=>a.toLowerCase()))])});
+ }
  if(route==='safe/dashboard'&&req.method==='GET'){
  const q=new URL(req.url,origin()).searchParams;const offset=Number(q.get('offset')||0);if(!Number.isSafeInteger(offset)||offset<0||offset>10000)throw fail('Invalid page');return send(200,await safeDashboard(String(q.get('safe')).toLowerCase(),q.get('view')==='history'?'history':'pending',offset));
  }
