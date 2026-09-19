@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {hashTypedData,hashMessage} from 'viem';import {generateTypedData} from '@safe-global/protocol-kit';
-import {transactionSchema,delegateTypedData} from '../lib/safes.mjs';import {ROOT,initial} from '../lib/policy.mjs';
+import {transactionSchema,delegateTypedData,serviceTransactionData} from '../lib/safes.mjs';import {ROOT,initial} from '../lib/policy.mjs';
 import {verifyExecution,governanceDigest} from '../lib/controller.mjs';
 const zero='0x'+'0'.repeat(40),tx={to:ROOT,value:'0',data:'0x',operation:0,safeTxGas:'0',baseGas:'0',gasPrice:'0',gasToken:zero,refundReceiver:zero,nonce:3};
 test('transaction validation rejects dangerous ambiguity and typed signatures bind every field',()=>{
@@ -18,3 +18,16 @@ test('failed, unfinalized and wrong-receipt proposals cannot activate',async()=>
 });
 
 test('workspace notes do not stale a governance approval, but permission changes do',()=>{const a=initial(),b=structuredClone(a);b.entries.push({text:'new note'});assert.equal(governanceDigest(a),governanceDigest(b));b.permissions[0].status='paused';assert.notEqual(governanceDigest(a),governanceDigest(b));});
+
+test('Safe service numeric gas fields normalize without changing the signed transaction',()=>{
+ const response={...tx,safeTxGas:0,baseGas:0,safe:ROOT,confirmations:[]};
+ const clean=serviceTransactionData(response);
+ const typed=data=>generateTypedData({safeAddress:ROOT,safeVersion:'1.4.1',chainId:1n,data});
+ assert.equal(hashTypedData(typed(clean)),hashTypedData(typed(tx)));
+ assert.equal(clean.safeTxGas,'0');assert.equal(clean.baseGas,'0');
+ assert.equal(serviceTransactionData({...response,data:null}).data,'0x');
+ assert.equal(serviceTransactionData({...response,gasPrice:'9007199254740993'}).gasPrice,'9007199254740993');
+ for(const value of [-1,0.5,Number.MAX_SAFE_INTEGER+1,Infinity,NaN])assert.throws(()=>serviceTransactionData({...response,baseGas:value}),/invalid transaction number/);
+ for(const change of [{baseGas:null},{gasPrice:'1e3'},{operation:2},{nonce:0.5},{data:'0x0'}])assert.throws(()=>serviceTransactionData({...response,...change}),/invalid transaction data/);
+ assert.throws(()=>transactionSchema.parse({...tx,baseGas:0}));
+});
