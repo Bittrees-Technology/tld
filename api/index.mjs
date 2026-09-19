@@ -2,7 +2,7 @@ import {prepareCapital,submitCapital} from '../lib/capital-actions.mjs';
 import {verifyWalletMessage} from '../lib/signatures.mjs';
 import {generateTypedData} from '@safe-global/protocol-kit';
 import {hashMessage} from 'viem';
-import {SAFES,describeTransaction,safeDashboard,prepareTransaction,publishTransaction,transactionDetail,confirmTransaction,executionTransaction,delegateTypedData,delegateAction,protocol} from '../lib/safes.mjs';
+import {SAFES,describeTransaction,safeDashboard,prepareTransaction,publishTransaction,transactionDetail,confirmTransaction,executionTransaction,executionReceipt,delegateTypedData,delegateAction,protocol} from '../lib/safes.mjs';
 import {synchronizeController,accessFor,authorityState,defaultPolicy,prepareController,activateController} from '../lib/controller.mjs';
 import {handleRoleFeed} from '../lib/roles-feed.mjs';
 import {neon} from '@neondatabase/serverless';
@@ -65,6 +65,7 @@ export default async function handler(req,res){
  if(route==='safe/dashboard'&&req.method==='GET'){
  const q=new URL(req.url,origin()).searchParams;const offset=Number(q.get('offset')||0);if(!Number.isSafeInteger(offset)||offset<0||offset>10000)throw fail('Invalid page');return send(200,await safeDashboard(String(q.get('safe')).toLowerCase(),q.get('view')==='history'?'history':'pending',offset));
  }
+ if(route==='safe/receipt'&&req.method==='POST')return send(200,await executionReceipt(body));
  if(route==='safe/detail'&&req.method==='POST')return send(200,await transactionDetail(String(body.safe).toLowerCase(),body.hash));
  if(route==='safe/describe'&&req.method==='POST')return send(200,await describeTransaction(body.safe,body.transaction));
  if(route==='safe/prepare'&&req.method==='POST')return send(200,await prepareTransaction(body));
