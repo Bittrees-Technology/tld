@@ -9,7 +9,7 @@ const ROOT='0x1b6c450fadb7c77191f152473fc2f79dc515fa77';
 const short=v=>v?.startsWith('0x')?v.slice(0,6)+'…'+v.slice(-4):v;
 async function api(path,body){const r=await fetch('/api/'+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const data=await r.json();if(!r.ok)throw Object.assign(Error(data.error||'Request failed'),{status:r.status});return data;}
 function App(){
- const [data,setData]=useState(null),[tab,setTab]=useState('Workspace'),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[loading,setLoading]=useState(true),[modal,setModal]=useState(null),[safe,setSafe]=useState(false),[message,setMessage]=useState(''),[sig,setSig]=useState(''),[safePrepared,setSafePrepared]=useState(null);
+ const [data,setData]=useState(null),[tab,setTab]=useState('Safes'),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[loading,setLoading]=useState(true),[modal,setModal]=useState(null),[safe,setSafe]=useState(false),[message,setMessage]=useState(''),[sig,setSig]=useState(''),[safePrepared,setSafePrepared]=useState(null);
  async function refresh(){try{setData(await api('workspace'));}catch(e){if(e.status===401||e.status===403)setData(null);if(e.status!==401)setError(e.message);}finally{setLoading(false);}}
  useEffect(()=>{refresh();const id=setInterval(()=>refresh(),60000);return()=>clearInterval(id)},[]);
  async function run(fn){setBusy(true);setError('');setNotice('');try{await fn()}catch(e){setError(e.message)}finally{setBusy(false)}}
