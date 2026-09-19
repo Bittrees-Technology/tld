@@ -4,6 +4,7 @@ import {generateTypedData} from '@safe-global/protocol-kit';
 import {hashMessage} from 'viem';
 import {SAFES,describeTransaction,safeDashboard,prepareTransaction,publishTransaction,transactionDetail,confirmTransaction,executionTransaction,delegateTypedData,delegateAction,protocol} from '../lib/safes.mjs';
 import {synchronizeController,accessFor,authorityState,defaultPolicy,prepareController,activateController} from '../lib/controller.mjs';
+import {handleRoleFeed} from '../lib/roles-feed.mjs';
 import {neon} from '@neondatabase/serverless';
 import {randomBytes,createHash,randomUUID,timingSafeEqual} from 'node:crypto';
 import {createSiweMessage} from 'viem/siwe';
@@ -19,6 +20,7 @@ export default async function handler(req,res){
  try{
  const route=new URL(req.url,origin()).pathname.replace(/^\/api\/?/,'');
  if(route==='health'&&req.method==='GET')return send(200,{ok:true,site:'tld.bittrees.org',controller:'bittrees.eth',scope:'controller-signed-connected-policy',safeDashboard:true});
+ if(route==='roles-feed')return handleRoleFeed(req,res);
  if(!['GET','POST'].includes(req.method))return send(405,{error:'Method not allowed'});
  if(req.method==='POST'&&req.headers.origin!==origin())throw fail('Request origin rejected',403);
  if(!process.env.DATABASE_URL)throw fail('Storage is not configured',503);
