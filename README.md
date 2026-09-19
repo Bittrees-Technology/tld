@@ -1,38 +1,66 @@
 # TLD Bittrees
 
-Administration workspace for **https://tld.bittrees.org**. New standalone GitHub repository and Vercel project; existing Gov, Research, Capital, and Roles deployments are unchanged.
+Private wallet workspace at **https://tld.bittrees.org**. GitHub: `Bittrees-Technology/tld`; Vercel: `bittrees-tech/bittrees-tld`.
 
-## Access
+## Safe dashboard
 
-- The root controller is `bittrees.eth`, pinned to Ethereum Safe `0x1B6c450FaDB7c77191f152473FC2f79dC515FA77`. Root sign-in and requests verify its ENS destination. An individual Safe owner is not the controller.
-- Current signers and Safe Transaction Service proposers for the pinned ENS destinations of `gov.bittrees.eth`, `capital.bittrees.eth`, and `research.bittrees.eth` receive TLD read/write access. Research intentionally uses its destination Safe, not its ENS owner.
-- Root and assigned superadmins can create roles, create permission definitions, assign administrators/superadmins, pause/resume or permanently revoke definitions and assignments, and restrict individual wallets.
-- Admins and inherited members can read the workspace and publish shared updates/requests. They cannot elevate privileges.
-- Permission catalog entries `site.read` and `site.write` are enforced. Custom permission entries are recorded labels until a future operation explicitly integrates them; the UI states this. `roles.manage` is reserved to the protected superadmin role.
-- The root controller is permanent. Superadmin and inherited-member role definitions are protected; their assignments or individual wallets can be restricted. Pausing is reversible. Revocation is permanent. Independent grants are preserved unless the wallet itself is restricted.
-- These are **TLD-local permissions**. This service does not mutate ENS, Safe signers/proposers, or access rules on other websites. It does not activate the existing Roles root-policy migration.
+Ethereum mainnet root, Gov, Capital, and Research destination Safes are pinned to verified ENS destinations. Root is `0x1B6c450FaDB7c77191f152473FC2f79dC515FA77`; Research uses the destination, not the ENS owner.
 
-## First superadmin
+The dashboard provides balances, current owners and threshold, pending multisig transactions, paginated executed multisig history, confirmations, raw transaction review, ETH transfers / arbitrary contract calls, signer addition/removal, threshold updates, same-nonce rejection proposals, transaction signing and execution, proposer addition/removal, and read-only modules/guard/fallback-handler inspection. Advanced Safe tools remain linked in Safe Wallet. Incoming transfers and module transaction histories are outside the multisig history view.
 
-Open the site, choose **Use a Safe or contract wallet**, and prepare a sign-in message for the root Safe. Have the Safe approve the exact message with its required threshold and paste the EIP-1271-compatible signature before the five-minute challenge expires (or use an injected contract-wallet provider capable of `personal_sign`). Then use **People → Assign role → Superadmin** with the intended wallet address. No personal wallet is silently bootstrapped as superadmin. Contract message signatures and wallet signing must be completed by the actual wallet holders; deployment does not supply them.
+A current signer or proposer of the selected Safe must sign each submitted transaction. Only a current owner can confirm it or manage their proposer delegations. TLD superadmin status never grants Safe ownership. Execution first simulates the complete signed transaction; the connected wallet separately submits it and pays gas. No backend holds a wallet private key or broadcasts unsigned transactions.
 
-Subsequent superadmins can connect their own wallet and manage roles. Signers/proposers can sign in immediately, subject to live source availability. Wallets need not transact or pay gas for ordinary EOA sign-in.
+Proposer removal uses Safe's official owner/delegate removal endpoint, which can remove that owner's delegation across multiple Safe scopes. Both the form and review describe this. Independent delegations by other owners remain. Signature collection depends on the Safe Transaction Service; service failures are visible, never empty success states. If Safe starts requiring a key, configure `SAFE_TRANSACTION_API_KEY` server-side.
 
-## Security and persistence
+## Controller login and signed changes
 
-Server-side SIWE message verification (including EIP-1271), one-use five-minute challenges, exact origin checks, host-only Secure HttpOnly SameSite=Strict eight-hour sessions, durable rate limits, no-store APIs, request size limits, schema validation, server-enforced authorization. Credentials stay server-side. ENS destinations must match the pinned Safe bindings; address drift fails closed rather than silently accepting new authorities. Current Safe owners are read from Ethereum and delegates must belong to current owners. Incomplete proposer responses do not grant proposer access; independent verified signers remain valid. Membership observations may be cached up to 30 seconds, so upstream membership removals can take that long to affect authorization. The UI refreshes each minute. Local role revocations are read on every private request.
+The **Sign in as bittrees.eth controller** button uses a SafeMessage EIP-712 signature when the connected wallet is the sole owner of the root Safe and its threshold is one. The root's EIP-1271 method verifies the signature. Other contract-wallet setups use the explicit contract-signature form. Ordinary signers/proposers use SIWE with one-use, five-minute challenges and eight-hour host-only Secure HttpOnly sessions.
 
-All mutations use an expected revision and a database compare-and-swap with atomic audit insertion. Concurrent requests cannot overwrite newer revocations. No private directory data is embedded in public client assets.
+Every TLD role/permission/admin change now becomes a controller transaction proposal. A session alone cannot mutate governance. Shared workspace text updates remain available to authorized writers.
 
-Uses existing Neon connectivity with isolated `tld_` tables. Migrations are additive and do not modify other application tables. GitHub repository is private. Public sign-in page reveals only the domain/controller policy; directory, memberships, updates, and audit require sign-in.
+Controller proposals use the official version-appropriate Safe SignMessageLib to approve the exact canonical message. The dashboard collects Safe transaction signatures, submits the proposal to the Safe service, and offers execution. Activation requires:
 
-## Development
+1. A successful Ethereum receipt emitted by the pinned root Safe for the exact stored Safe transaction hash.
+2. Ethereum finality and a canonical receipt block.
+3. EIP-1271 approval of the exact message at the finalized block.
+4. An unexpired policy/action and its unchanged expected predecessor/revision.
 
-Node 22+. `npm ci`, configure `.env.local` from `.env.example`, then `npm run db:migrate`. `node --env-file=.env.local scripts/dev.mjs` serves at localhost port 4473. Production cookies require HTTPS; do not weaken them for preview. Local preview shows the sign-in surface; full wallet login is supported on the configured HTTPS origin.
+A cron checks two pending proposals every five minutes in fair last-checked order. The UI also offers **Check & sync approvals** and explicit execution-hash verification. Multiple queued proposals can take additional cycles; unavailable sources are retried. A failed, rejected, expired, or superseded transaction never activates a policy. The controller must refresh/re-sign stale proposals. No live grant, owner change, or policy was signed on the user's behalf during deployment.
 
-- `npm test` tests permission boundaries, escalation, suspension, revocation, controller recovery, and proposer expiry.
-- `npm run build` builds the frontend.
-- `node scripts/check-api.mjs` tests denial of unauthenticated reads/writes, CSRF origins, a correctly signed but unauthorized wallet, and replay. Set `TEST_ORIGIN=https://tld.bittrees.org` for deployment checks. This creates only expiring challenge/rate-limit records, no accounts or permission grants.
-- API: GET `/api/health`, GET `/api/workspace`, POST `/api/auth/challenge`, POST `/api/auth/verify`, POST `/api/auth/logout`, POST `/api/action`.
+## Shared enforcement
 
-Production verification does not impersonate a signer or exercise real authority grants. Authorized wallet sign-in and the first superadmin assignment require the user's real signatures.
+**Controller policies** edits the same versioned policy that Roles reads from `roles_authority_head` / `roles_authority_policies`. There is no browser-only propagation or independent grant cache.
+
+| Scope | Connected operations | Resource |
+| --- | --- | --- |
+| tld | site.read, site.write, roles.manage | workspace |
+| roles | directory.read | directory |
+| gov | community.roles.manage, community.moderation.manage, rooms.manage, rooms.propose | community-registry |
+| research | same community/room operations | community-registry |
+| capital | snapshot.refresh (manual refresh) | snapshot |
+
+The first signed policy enrolling a scope activates its shared enforcement. Gov/Research use `root-policy-auto`: before enrollment, their existing authorization remains; after enrollment, revocation, expiry, removed scopes, and authority outages never restore legacy access. Historical enrollment is checked durably. Capital's cron remains an independently authorized service operation; the previous manual administrator secret is disabled once Capital is enrolled. Manual signed refresh checks the grant before work and before publication and consumes a durable nonce.
+
+The initial policy template grants only the controller. Add the exact administrators to retain before approval. Grants are scoped, resource-bound and expiring; remove grants to revoke, use suspensions to pause, and submit a replacement policy to update roles or permissions. TLD inherited signer/proposer read/write access remains an independent grant, subject to local restrictions and shared suspensions. Root recovery remains permanent.
+
+TLD-local role definitions/assignments are separate from cross-project scopes in Controller policies. Once the TLD scope is enrolled, shared grants supply administrator authority; stale local administrator grants cannot bypass it. Custom local permission labels authorize no external operation without an explicit shared-scope mapping.
+
+This integration does not change Snapshot's sequencer settings, treasury permissions, blockchain token contracts, bridge policies, or every function on every site. These retain their respective authorities.
+
+## Runtime and security
+
+Node 22+; React/Vite frontend and Vercel server functions. Existing Neon database, additive isolated `tld_` tables plus the established shared Roles policy tables. Ed25519-authenticated server-to-server decisions; Capital has a separate authority key pair. No identifiers or private workspace contents are embedded in the public frontend. APIs use no-store, exact-origin checks for browser writes, bounded input, schema validation, signature verification, and durable rate limits. Atomic compare-and-swap plus audit insertion prevents stale changes overwriting revocation.
+
+Local membership observations may be cached for up to 30 seconds; source UI updates every minute. Shared policy decisions are read per request; downstream signed-operation decisions have at most a 60-second lifetime and are checked before commit. Changes to ENS destinations fail closed and require a deliberate binding review.
+
+Set `.env.local` from `.env.example`; `npm ci`, `npm run db:migrate`, `node --env-file=.env.local scripts/dev.mjs`. Production sign-in needs HTTPS and the configured origin. Never weaken cookies for development.
+
+## Validation
+
+- `npm test`: access boundaries, revocation, controller recovery, typed-data binding, transaction schema, delegation expiry, failed/unfinalized/wrong-receipt rejection.
+- `npm run build`.
+- `node scripts/check-api.mjs` (or `TEST_ORIGIN=https://tld.bittrees.org ...`): private route denial, origin enforcement, signed outsider denial, nonce replay.
+- `node --env-file=.env.local scripts/check-controller-fork.mjs`: isolated Anvil mainnet fork; executes the real root Safe SignMessageLib flow locally, checks exact-message EIP-1271 and finalized receipt proof, rejects tampering. No live transaction. Requires the local Foundry Anvil path used by this workspace.
+- Gov/Research signed-registry tests and Roles/Capital suites validate source authorization and replay controls. Production smoke checks cannot replace the user's first real wallet signature and policy approval.
+
+Safe implementation references: [transaction workflow](https://docs.safe.global/sdk/api-kit/guides/propose-and-confirm-transactions), [API Kit](https://docs.safe.global/sdk/api-kit), [delegate removal](https://docs.safe.global/reference-sdk-api-kit/removesafedelegate).

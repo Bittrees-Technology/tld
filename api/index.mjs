@@ -1,5 +1,11 @@
+import {prepareCapital,submitCapital} from '../lib/capital-actions.mjs';
+import {verifyWalletMessage} from '../lib/signatures.mjs';
+import {generateTypedData} from '@safe-global/protocol-kit';
+import {hashMessage} from 'viem';
+import {SAFES,describeTransaction,safeDashboard,prepareTransaction,publishTransaction,transactionDetail,confirmTransaction,executionTransaction,delegateTypedData,delegateAction,protocol} from '../lib/safes.mjs';
+import {synchronizeController,accessFor,authorityState,defaultPolicy,prepareController,activateController} from '../lib/controller.mjs';
 import {neon} from '@neondatabase/serverless';
-import {randomBytes,createHash,randomUUID} from 'node:crypto';
+import {randomBytes,createHash,randomUUID,timingSafeEqual} from 'node:crypto';
 import {createSiweMessage} from 'viem/siwe';
 import {getAddress} from 'viem';
 import {ROOT,SOURCES,decide,apply,fail} from '../lib/policy.mjs';
@@ -9,15 +15,15 @@ const cookie=(req,name)=>String(req.headers.cookie||'').split(';').map(v=>v.trim
 const setCookie=(res,name,value,age)=>res.setHeader('Set-Cookie',`${name}=${value}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${age}`);
 export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
- const send=(code,value)=>res.status(code).json(value);
+ const send=(code,value)=>res.status(code).json(JSON.parse(JSON.stringify(value,(_,v)=>typeof v==='bigint'?v.toString():v)));
  try{
  const route=new URL(req.url,origin()).pathname.replace(/^\/api\/?/,'');
- if(route==='health'&&req.method==='GET')return send(200,{ok:true,site:'tld.bittrees.org',controller:'bittrees.eth',scope:'tld-only'});
+ if(route==='health'&&req.method==='GET')return send(200,{ok:true,site:'tld.bittrees.org',controller:'bittrees.eth',scope:'controller-signed-connected-policy',safeDashboard:true});
  if(!['GET','POST'].includes(req.method))return send(405,{error:'Method not allowed'});
  if(req.method==='POST'&&req.headers.origin!==origin())throw fail('Request origin rejected',403);
  if(!process.env.DATABASE_URL)throw fail('Storage is not configured',503);
  const sql=neon(process.env.DATABASE_URL);
- let body=req.body||{};if(Buffer.byteLength(typeof body==='string'?body:JSON.stringify(body))>18000)throw fail('Request too large',413);
+ let body=req.body||{};if(Buffer.byteLength(typeof body==='string'?body:JSON.stringify(body))>96000)throw fail('Request too large',413);
  if(typeof body==='string'){try{body=JSON.parse(body||'{}');}catch{throw fail('Invalid JSON');}}
  if(!body||typeof body!=='object'||Array.isArray(body))throw fail('Invalid request');
  if(req.method==='POST'){
@@ -25,6 +31,7 @@ export default async function handler(req,res){
  const [limit]=await sql`INSERT INTO tld_limits(key,count,expires_at) VALUES(${key},1,now()+interval '5 minutes') ON CONFLICT(key) DO UPDATE SET count=tld_limits.count+1 RETURNING count`;
  if(limit.count>40)throw fail('Too many requests. Try again in five minutes.',429);
  }
+ if(route==='cron/policies'&&req.method==='GET'){const expected='Bearer '+(process.env.CRON_SECRET||'');const actual=String(req.headers.authorization||'');if(!process.env.CRON_SECRET||Buffer.byteLength(expected)!==Buffer.byteLength(actual)||!timingSafeEqual(Buffer.from(expected),Buffer.from(actual)))throw fail('Unauthorized',401);return send(200,await synchronizeController(sql));}
  if(route==='auth/challenge'&&req.method==='POST'){
  let address;try{address=getAddress(String(body.address).toLowerCase());}catch{throw fail('Valid Ethereum address required');}
  const nonce=token(),message=createSiweMessage({address,chainId:1,domain:new URL(origin()).host,uri:origin(),version:'1',nonce,statement:'Sign in to the TLD Bittrees workspace.',issuedAt:new Date(),expirationTime:new Date(Date.now()+300000)});
@@ -32,16 +39,16 @@ export default async function handler(req,res){
  await sql`DELETE FROM tld_sessions WHERE expires_at<now()`;
  await sql`DELETE FROM tld_limits WHERE expires_at<now()`;
  await sql`INSERT INTO tld_challenges(hash,address,message,expires_at) VALUES(${hash(nonce)},${address.toLowerCase()},${message},now()+interval '5 minutes')`;
- setCookie(res,'__Host-tld-nonce',nonce,300);return send(200,{message});
+ setCookie(res,'__Host-tld-nonce',nonce,300);const kit=address.toLowerCase()===ROOT?await protocol(ROOT):null;return send(200,{message,...(kit?{controllerTypedData:generateTypedData({safeAddress:ROOT,safeVersion:kit.getContractVersion(),chainId:1n,data:message}),controllerOwners:await kit.getOwners(),controllerThreshold:await kit.getThreshold()}: {})});
  }
  if(route==='auth/verify'&&req.method==='POST'){
  const nonce=cookie(req,'__Host-tld-nonce');if(!nonce)throw fail('Sign-in challenge expired',401);
  const [challenge]=await sql`DELETE FROM tld_challenges WHERE hash=${hash(nonce)} AND expires_at>now() RETURNING address,message`;
- if(!challenge||typeof body.signature!=='string'||!/^0x[0-9a-f]+$/i.test(body.signature))throw fail('Invalid sign-in challenge',401);
- if(!await ethereumClient().verifyMessage({address:challenge.address,message:challenge.message,signature:body.signature}))throw fail('Signature rejected',401);
+ if(!challenge||typeof body.signature!=='string'||!/^0x[0-9a-f]*$/i.test(body.signature))throw fail('Invalid sign-in challenge',401);
+ if(!await verifyWalletMessage({address:challenge.address,message:challenge.message,signature:body.signature}))throw fail('Signature rejected',401);
  const [state]=await sql`SELECT document FROM tld_state WHERE singleton=true`;
  if(challenge.address===ROOT)await verifyRoot();
- const sources=challenge.address===ROOT?[]:await membershipSources(),access=decide(state.document,challenge.address,memberships(challenge.address,sources));
+ const sources=challenge.address===ROOT?[]:await membershipSources(),access=await accessFor(sql,state.document,challenge.address,memberships(challenge.address,sources));
  if(!access.read)throw fail('This wallet has no active TLD access.',403);
  const sid=token();await sql`INSERT INTO tld_sessions(hash,principal,expires_at) VALUES(${hash(sid)},${challenge.address},now()+interval '8 hours')`;
  setCookie(res,'__Host-tld',sid,28800);return send(200,{ok:true});
@@ -51,13 +58,35 @@ export default async function handler(req,res){
  if(!session)throw fail('Connect and sign in to access the workspace.',401);
  const [state]=await sql`SELECT revision,document FROM tld_state WHERE singleton=true`;
  if(session.principal===ROOT)await verifyRoot();
- const sources=await membershipSources(),member=memberships(session.principal,sources),access=decide(state.document,session.principal,member);
+ const sources=await membershipSources(),member=memberships(session.principal,sources),access=await accessFor(sql,state.document,session.principal,member);
  if(!access.read)throw fail('Access is paused, revoked, or no longer verified.',403);
+ if(route==='safe/dashboard'&&req.method==='GET'){
+ const q=new URL(req.url,origin()).searchParams;const offset=Number(q.get('offset')||0);if(!Number.isSafeInteger(offset)||offset<0||offset>10000)throw fail('Invalid page');return send(200,await safeDashboard(String(q.get('safe')).toLowerCase(),q.get('view')==='history'?'history':'pending',offset));
+ }
+ if(route==='safe/detail'&&req.method==='POST')return send(200,await transactionDetail(String(body.safe).toLowerCase(),body.hash));
+ if(route==='safe/describe'&&req.method==='POST')return send(200,await describeTransaction(body.safe,body.transaction));
+ if(route==='safe/prepare'&&req.method==='POST')return send(200,await prepareTransaction(body));
+ if(route==='safe/delegate-prepare'&&req.method==='POST')return send(200,delegateTypedData(body.delegate));
+ if(['safe/propose','safe/confirm','safe/execute','safe/delegate'].includes(route)&&req.method==='POST'){
+ const fn={'safe/propose':publishTransaction,'safe/confirm':confirmTransaction,'safe/execute':executionTransaction,'safe/delegate':delegateAction}[route];const sender=session.principal===ROOT?String(body.sender||'').toLowerCase():session.principal;if(!/^0x[a-f0-9]{40}$/.test(sender))throw fail('Connected signing wallet required');const result=await fn(body,sender);
+ await sql`INSERT INTO tld_safe_activity(actor,action,safe,reference) VALUES(${session.principal},${route},${body.safe},${result.safeTxHash||body.delegate||null})`;
+ return send(200,result);
+ }
+ if(route==='capital/prepare'&&req.method==='POST')return send(200,await prepareCapital(session.principal));
+ if(route==='capital/submit'&&req.method==='POST')return send(200,await submitCapital(body,session.principal));
+ if(route==='controller'&&req.method==='GET'){
+ const proposals=await sql`SELECT id,actor,payload,message,digest,safe_tx_hash,transaction_data,status,proof,created_at FROM tld_proposals ORDER BY created_at DESC LIMIT 50`;
+ return send(200,{current:await authorityState(sql),template:await defaultPolicy(sql),proposals});
+ }
+ if(route==='controller/prepare'&&req.method==='POST'){if(!access.write&&!access.manage)throw fail('Write access required',403);return send(200,await prepareController(sql,body,session.principal,state));}
+ if(route==='controller/sync'&&req.method==='POST')return send(200,await synchronizeController(sql));
+ if(route==='controller/activate'&&req.method==='POST')return send(200,await activateController(sql,body.id,body.transactionHash));
  if(route==='workspace'&&req.method==='GET'){
  const audit=await sql`SELECT actor,action,revision,created_at FROM tld_audit ORDER BY revision DESC LIMIT 100`;
- return send(200,{...state,principal:session.principal,access,memberships:member,sources,audit,controller:{name:'bittrees.eth',address:ROOT}});
+ return send(200,{...state,principal:session.principal,access,memberships:member,sources,audit,safes:SAFES,controller:{name:'bittrees.eth',address:ROOT}});
  }
  if(route==='action'&&req.method==='POST'){
+ if(body.action?.type!=='entry.create')throw fail('Role changes require a controller transaction. Prepare an approval in Controller policies.',403);
  if(!Number.isSafeInteger(body.revision)||body.revision!==state.revision)throw fail('Workspace changed. Refresh before saving.',409);
  const next=apply(state.document,body.action,session.principal,access,randomUUID());
  const rows=await sql`WITH changed AS (UPDATE tld_state SET document=${JSON.stringify(next)}::jsonb,revision=revision+1 WHERE singleton=true AND revision=${body.revision} RETURNING revision), logged AS (INSERT INTO tld_audit(id,actor,action,revision) SELECT ${randomUUID()},${session.principal},${JSON.stringify(body.action)}::jsonb,revision FROM changed RETURNING revision) SELECT revision FROM logged`;
