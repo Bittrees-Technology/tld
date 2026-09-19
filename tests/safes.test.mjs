@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {hashTypedData,hashMessage} from 'viem';import {generateTypedData} from '@safe-global/protocol-kit';
-import {transactionSchema,delegateTypedData} from '../lib/safes.mjs';import {ROOT} from '../lib/policy.mjs';
-import {verifyExecution} from '../lib/controller.mjs';
+import {transactionSchema,delegateTypedData} from '../lib/safes.mjs';import {ROOT,initial} from '../lib/policy.mjs';
+import {verifyExecution,governanceDigest} from '../lib/controller.mjs';
 const zero='0x'+'0'.repeat(40),tx={to:ROOT,value:'0',data:'0x',operation:0,safeTxGas:'0',baseGas:'0',gasPrice:'0',gasToken:zero,refundReceiver:zero,nonce:3};
 test('transaction validation rejects dangerous ambiguity and typed signatures bind every field',()=>{
  transactionSchema.parse(tx);for(const change of [{value:'-1'},{operation:2},{nonce:0.5},{data:'0x0'},{unexpected:true}])assert.throws(()=>transactionSchema.parse({...tx,...change}));
@@ -16,3 +16,5 @@ test('failed, unfinalized and wrong-receipt proposals cannot activate',async()=>
  await assert.rejects(()=>verifyExecution(proposal,hash,{client,verify:async()=>{}}),/not finalized/);
  client.getBlock=async()=>({number:110n,hash});await assert.rejects(()=>verifyExecution(proposal,hash,{client,verify:async()=>{}}),/does not prove/);
 });
+
+test('workspace notes do not stale a governance approval, but permission changes do',()=>{const a=initial(),b=structuredClone(a);b.entries.push({text:'new note'});assert.equal(governanceDigest(a),governanceDigest(b));b.permissions[0].status='paused';assert.notEqual(governanceDigest(a),governanceDigest(b));});
