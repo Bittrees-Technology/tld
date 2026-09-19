@@ -1,3 +1,4 @@
+import {invalidateSafeObservations} from '../lib/live.mjs';
 import {memberNames} from '../lib/member-names.mjs';
 import {prepareCapital,submitCapital} from '../lib/capital-actions.mjs';
 import {verifyWalletMessage} from '../lib/signatures.mjs';
@@ -11,7 +12,7 @@ import {randomBytes,createHash,randomUUID,timingSafeEqual} from 'node:crypto';
 import {createSiweMessage} from 'viem/siwe';
 import {getAddress} from 'viem';
 import {ROOT,SOURCES,decide,apply,fail} from '../lib/policy.mjs';
-import {membershipSources,memberships,ethereumClient,verifyRoot} from '../lib/membership.mjs';
+import {membershipSources,displaySources,memberships,ethereumClient,verifyRoot} from '../lib/membership.mjs';
 const origin=()=>process.env.APP_ORIGIN||'https://tld.bittrees.org',hash=v=>createHash('sha256').update(v).digest('hex'),token=()=>randomBytes(32).toString('hex');
 const cookie=(req,name)=>String(req.headers.cookie||'').split(';').map(v=>v.trim()).find(v=>v.startsWith(name+'='))?.slice(name.length+1)||'';
 const setCookie=(res,name,value,age)=>res.setHeader('Set-Cookie',`${name}=${value}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${age}`);
@@ -71,13 +72,13 @@ export default async function handler(req,res){
  if(route==='safe/dashboard'&&req.method==='GET'){
  const q=new URL(req.url,origin()).searchParams;const offset=Number(q.get('offset')||0);if(!Number.isSafeInteger(offset)||offset<0||offset>10000)throw fail('Invalid page');return send(200,await safeDashboard(String(q.get('safe')).toLowerCase(),q.get('view')==='history'?'history':'pending',offset));
  }
- if(route==='safe/receipt'&&req.method==='POST')return send(200,await executionReceipt(body));
+ if(route==='safe/receipt'&&req.method==='POST'){const result=await executionReceipt(body);if(result.status!=='pending')invalidateSafeObservations();return send(200,result);}
  if(route==='safe/detail'&&req.method==='POST')return send(200,await transactionDetail(String(body.safe).toLowerCase(),body.hash));
  if(route==='safe/describe'&&req.method==='POST')return send(200,await describeTransaction(body.safe,body.transaction));
  if(route==='safe/prepare'&&req.method==='POST')return send(200,await prepareTransaction(body));
  if(route==='safe/delegate-prepare'&&req.method==='POST')return send(200,delegateTypedData(body.delegate));
  if(['safe/propose','safe/confirm','safe/execute','safe/delegate'].includes(route)&&req.method==='POST'){
- const fn={'safe/propose':publishTransaction,'safe/confirm':confirmTransaction,'safe/execute':executionTransaction,'safe/delegate':delegateAction}[route];const sender=session.principal===ROOT?String(body.sender||'').toLowerCase():session.principal;if(!/^0x[a-f0-9]{40}$/.test(sender))throw fail('Connected signing wallet required');const result=await fn(body,sender);
+ const fn={'safe/propose':publishTransaction,'safe/confirm':confirmTransaction,'safe/execute':executionTransaction,'safe/delegate':delegateAction}[route];const sender=session.principal===ROOT?String(body.sender||'').toLowerCase():session.principal;if(!/^0x[a-f0-9]{40}$/.test(sender))throw fail('Connected signing wallet required');const result=await fn(body,sender);if(route!=='safe/execute')invalidateSafeObservations();
  await sql`INSERT INTO tld_safe_activity(actor,action,safe,reference) VALUES(${session.principal},${route},${body.safe},${result.safeTxHash||body.delegate||null})`;
  return send(200,result);
  }
@@ -92,7 +93,7 @@ export default async function handler(req,res){
  if(route==='controller/activate'&&req.method==='POST')return send(200,await activateController(sql,body.id,body.transactionHash));
  if(route==='workspace'&&req.method==='GET'){
  const audit=await sql`SELECT actor,action,revision,created_at FROM tld_audit ORDER BY revision DESC LIMIT 100`;
- return send(200,{...state,principal:session.principal,access,memberships:member,sources,audit,safes:SAFES,controller:{name:'bittrees.eth',address:ROOT}});
+ return send(200,{...state,principal:session.principal,access,memberships:member,sources:displaySources(sources),audit,safes:SAFES,controller:{name:'bittrees.eth',address:ROOT}});
  }
  if(route==='action'&&req.method==='POST'){
  if(body.action?.type!=='entry.create')throw fail('Role changes require a controller transaction. Prepare an approval in Controller policies.',403);

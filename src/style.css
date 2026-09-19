@@ -30,3 +30,5 @@ h1,h2,h3{letter-spacing:normal}
 .member-wallet{display:flex;flex-direction:column;gap:5px;min-width:0}.member-wallet strong{font-size:14px;overflow-wrap:anywhere}.member-wallet .address{font-size:12px;overflow-wrap:anywhere}
 
 .membership-group{border-top:1px solid var(--border);padding-top:18px;margin-top:18px}.membership-group h4{margin:0 0 10px;font-size:14px}.membership-group .block{overflow-wrap:anywhere}.source-counts{flex-wrap:wrap;gap:12px}
+
+.status.stale{background:#fff3da;color:#825817}
