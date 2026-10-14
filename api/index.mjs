@@ -1,3 +1,5 @@
+import {mcpHttp} from '../lib/mcp-http.mjs';
+import {issueMcpCredential,listMcpCredentials,revokeMcpCredential} from '../lib/mcp-credentials.mjs';
 import {invalidateSafeObservations} from '../lib/live.mjs';
 import {memberNames} from '../lib/member-names.mjs';
 import {prepareCapital,submitCapital} from '../lib/capital-actions.mjs';
@@ -21,7 +23,8 @@ export default async function handler(req,res){
  const send=(code,value)=>res.status(code).json(JSON.parse(JSON.stringify(value,(_,v)=>typeof v==='bigint'?v.toString():v)));
  try{
  const route=new URL(req.url,origin()).pathname.replace(/^\/api\/?/,'');
- if(route==='health'&&req.method==='GET')return send(200,{ok:true,site:'tld.bittrees.org',controller:'bittrees.eth',scope:'controller-signed-connected-policy',safeDashboard:true});
+ if(route==='health'&&req.method==='GET')return send(200,{ok:true,site:'tld.bittrees.org',controller:'bittrees.eth',scope:'controller-signed-connected-policy',safeDashboard:true,mcp:{endpoint:"/api/mcp",mode:"authenticated-preparation-only",safeApprovalRequired:true}});
+ if(route==='mcp')return mcpHttp(req,res,{sql:process.env.DATABASE_URL?neon(process.env.DATABASE_URL):null,origin:origin()});
  if(route==='roles-feed')return handleRoleFeed(req,res);
  if(!['GET','POST'].includes(req.method))return send(405,{error:'Method not allowed'});
  if(req.method==='POST'&&req.headers.origin!==origin())throw fail('Request origin rejected',403);
@@ -54,7 +57,7 @@ export default async function handler(req,res){
  if(challenge.address===ROOT)await verifyRoot();
  const sources=challenge.address===ROOT?[]:await membershipSources(),access=await accessFor(sql,state.document,challenge.address,memberships(challenge.address,sources));
  if(!access.read)throw fail('This wallet has no active TLD access.',403);
- const sid=token();await sql`INSERT INTO tld_sessions(hash,principal,expires_at) VALUES(${hash(sid)},${challenge.address},now()+interval '8 hours')`;
+ const sid=token();await sql`INSERT INTO tld_sessions(hash,principal,expires_at,authenticated_at) VALUES(${hash(sid)},${challenge.address},now()+interval '8 hours',now())`;
  setCookie(res,'__Host-tld',sid,28800);return send(200,{ok:true});
  }
  if(route==='auth/logout'&&req.method==='POST'){await sql`DELETE FROM tld_sessions WHERE hash=${hash(cookie(req,'__Host-tld'))}`;setCookie(res,'__Host-tld','',0);return send(200,{ok:true});}
@@ -64,6 +67,9 @@ export default async function handler(req,res){
  if(session.principal===ROOT)await verifyRoot();
  const sources=await membershipSources(),member=memberships(session.principal,sources),access=await accessFor(sql,state.document,session.principal,member);
  if(!access.read)throw fail('Access is paused, revoked, or no longer verified.',403);
+ if(route==='mcp/connections'&&req.method==='GET')return send(200,{items:await listMcpCredentials(sql,session.principal),canPrepare:Boolean(access.write||access.manage)});
+ if(route==='mcp/connections'&&req.method==='POST')return send(200,await issueMcpCredential(sql,hash(cookie(req,'__Host-tld')),body));
+ if(route==='mcp/revoke'&&req.method==='POST')return send(200,await revokeMcpCredential(sql,session.principal,body.id));
  if(route==='members/names'&&req.method==='POST'){
  const allowed=new Set([ROOT,...state.document.grants.map(g=>g.principal),...state.document.blocks.map(b=>b.principal),...sources.flatMap(s=>[...s.owners,...s.proposers.map(p=>p.address)])].map(a=>a.toLowerCase()));
  if(!Array.isArray(body.addresses)||body.addresses.length>20||body.addresses.some(a=>typeof a!=='string'||!/^0x[a-f0-9]{40}$/i.test(a)||!allowed.has(a.toLowerCase())))throw fail('Choose up to 20 member wallets');

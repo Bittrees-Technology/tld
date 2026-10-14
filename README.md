@@ -64,3 +64,7 @@ Set `.env.local` from `.env.example`; `npm ci`, `npm run db:migrate`, `node --en
 - Gov/Research signed-registry tests and Roles/Capital suites validate source authorization and replay controls. Production smoke checks cannot replace the user's first real wallet signature and policy approval.
 
 Safe implementation references: [transaction workflow](https://docs.safe.global/sdk/api-kit/guides/propose-and-confirm-transactions), [API Kit](https://docs.safe.global/sdk/api-kit), [delegate removal](https://docs.safe.global/reference-sdk-api-kit/removesafedelegate).
+
+## MCP preparation interface
+
+The authenticated preparation MCP is available at `/api/mcp`. Use **MCP connections** after a fresh wallet sign-in to create a short-lived, revocable client credential. It can inspect and validate shared controller policies and prepare unsigned proposals; Safe signatures, execution and finalized activation remain mandatory. See [MCP setup and security](docs/mcp.md) for client configuration, supported tools and limitations.

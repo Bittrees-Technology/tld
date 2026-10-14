@@ -32,3 +32,13 @@ h1,h2,h3{letter-spacing:normal}
 .membership-group{border-top:1px solid var(--border);padding-top:18px;margin-top:18px}.membership-group h4{margin:0 0 10px;font-size:14px}.membership-group .block{overflow-wrap:anywhere}.source-counts{flex-wrap:wrap;gap:12px}
 
 .status.stale{background:#fff3da;color:#825817}
+
+.mcp-connections {padding:24px;max-width:880px;overflow-wrap:anywhere}
+.mcp-connections p {line-height:1.6}
+.mcp-connections form {display:grid;gap:16px;margin:24px 0}
+.mcp-connections label {display:grid;gap:8px}
+.mcp-connections input:not([type=checkbox]),.mcp-connections textarea {width:100%;padding:12px;border:1px solid var(--border);border-radius:6px;box-sizing:border-box}
+.mcp-connections .mcp-choice {display:flex;align-items:center;gap:10px}
+.mcp-connections textarea {min-height:90px;overflow-wrap:anywhere}
+.mcp-connection {padding:18px 0;border-top:1px solid var(--border)}
+.mcp-connections .mcp-choice input[type=checkbox] {width:18px;height:18px;flex:0 0 18px;padding:0;margin:0}

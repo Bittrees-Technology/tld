@@ -1,0 +1,116 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { PGlite } from "@electric-sql/pglite";
+import { readFile } from "node:fs/promises";
+import {
+  prepareController,
+  validatePreparedPolicy,
+} from "../lib/controller.mjs";
+import { ROOT, initial } from "../lib/policy.mjs";
+test("Actual controller preparation saves only an unsigned proposal; shared authority and workspace do not change", async () => {
+  const pg = new PGlite();
+  await pg.exec(
+    await readFile(new URL("../schema.sql", import.meta.url), "utf8"),
+  );
+  await pg.exec(
+    "CREATE TABLE roles_authority_head(singleton boolean,revision integer,digest text); CREATE TABLE roles_authority_policies(digest text,document jsonb); INSERT INTO roles_authority_head VALUES(true,0,NULL)",
+  );
+  const sql = (ss, ...vv) =>
+    pg
+      .query(
+        ss.reduce((s, x, i) => s + (i ? "$" + i : "") + x, ""),
+        vv,
+      )
+      .then((r) => r.rows);
+  try {
+    const state = { revision: 0, document: initial() };
+    await sql`INSERT INTO tld_state(singleton,revision,document) VALUES(true,0,${JSON.stringify(state.document)}::jsonb)`;
+    const now = Date.now(),
+      document = {
+        version: 1,
+        audience: "https://roles.bittrees.org",
+        chainId: 1,
+        revision: 1,
+        previousDigest: null,
+        issuedAt: new Date(now).toISOString(),
+        expiresAt: new Date(now + 600000).toISOString(),
+        nonce: "a".repeat(64),
+        scopes: [],
+        roles: [],
+        grants: [],
+        suspensions: [],
+      };
+    let rootChecked = false;
+    const proposal = await prepareController(
+      sql,
+      { kind: "shared-policy", document },
+      ROOT,
+      state,
+      {
+        verify: async () => {
+          rootChecked = true;
+        },
+        transaction: async (message) => {
+          assert.ok(rootChecked);
+          assert.match(message, /Bittrees Roles policy approval v1/);
+          return {
+            safe: ROOT,
+            safeTxHash: "0x" + "1".repeat(64),
+            transaction: { nonce: 0, value: "0" },
+          };
+        },
+      },
+    );
+    const deps = {
+      verify: async () => {},
+      transaction: async () => ({
+        safeTxHash: proposal.safeTxHash,
+        transaction: proposal.transaction,
+      }),
+      currentNonce: async () => 0,
+    };
+    assert.equal(
+      (await validatePreparedPolicy(sql, proposal.id, deps))
+        .safeApprovalRequired,
+      true,
+    );
+    await assert.rejects(
+      () =>
+        validatePreparedPolicy(sql, proposal.id, {
+          ...deps,
+          currentNonce: async () => 1,
+        }),
+      /consumed/,
+    );
+    await assert.rejects(
+      () =>
+        validatePreparedPolicy(sql, proposal.id, {
+          ...deps,
+          transaction: async () => ({
+            safeTxHash: proposal.safeTxHash,
+            transaction: { nonce: 0, value: "1" },
+          }),
+        }),
+      /differs/,
+    );
+    const [stored] =
+      await sql`SELECT actor,status,proof FROM tld_proposals WHERE id=${proposal.id}`;
+    assert.equal(stored.actor, ROOT);
+    assert.equal(stored.status, "prepared");
+    assert.equal(stored.proof, null);
+    assert.equal(
+      (await sql`SELECT revision FROM roles_authority_head`)[0].revision,
+      0,
+    );
+    assert.equal(
+      (await sql`SELECT count(*) FROM roles_authority_policies`)[0].count,
+      0,
+    );
+    assert.deepEqual(
+      (await sql`SELECT revision,document FROM tld_state`)[0],
+      state,
+    );
+  } finally {
+    await pg.close();
+  }
+});
