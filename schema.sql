@@ -6,3 +6,6 @@ CREATE TABLE IF NOT EXISTS tld_limits (key text PRIMARY KEY,count integer NOT NU
 CREATE TABLE IF NOT EXISTS tld_proposals (id uuid PRIMARY KEY,actor text NOT NULL,payload jsonb NOT NULL,message text NOT NULL,digest text NOT NULL,safe_tx_hash text NOT NULL,transaction_data jsonb NOT NULL,status text NOT NULL DEFAULT 'prepared',proof jsonb,created_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS tld_safe_activity (id uuid PRIMARY KEY DEFAULT gen_random_uuid(),actor text NOT NULL,action text NOT NULL,safe text NOT NULL,reference text,created_at timestamptz NOT NULL DEFAULT now());
 ALTER TABLE tld_proposals ADD COLUMN IF NOT EXISTS checked_at timestamptz;
+ALTER TABLE tld_sessions ADD COLUMN IF NOT EXISTS authenticated_at timestamptz;
+CREATE TABLE IF NOT EXISTS tld_mcp_credentials (id uuid PRIMARY KEY,hash text NOT NULL UNIQUE,session_hash text NOT NULL,principal text NOT NULL,label text NOT NULL,scopes text[] NOT NULL,audience text NOT NULL,expires_at timestamptz NOT NULL,revoked_at timestamptz,created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS tld_mcp_credentials_principal ON tld_mcp_credentials(principal);
