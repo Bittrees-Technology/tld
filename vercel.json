@@ -3,6 +3,10 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/api/mcp",
+      "destination": "/api/index"
+    },
+    {
       "source": "/api/:endpoint*",
       "destination": "/api/index"
     },
