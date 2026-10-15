@@ -13,8 +13,8 @@ export const ecosystemSources={
  insights:{host:'insights.bittrees.org',roles:['administrator']},
  mercado:{host:'mercado.bittrees.org',roles:['owner','admin','dealer_manager','support','catalog_manager','offer_manager','vendor_manager']},
  mail:{host:'mail.bittrees.org',roles:['super_admin','mail_admin','auditor']},
- tld:{host:'bittrees-tld.vercel.app',roles:[]},mcp:{host:'mcp.bittrees.org',roles:[]},
- ai:{host:'ai.bittrees.org',roles:[]},roles:{host:'roles.bittrees.org',roles:['directory-viewer']},
+ tld:{host:'bittrees-tld.vercel.app',roles:[]},mcp:{host:'mcp.bittrees.org',roles:['operations-viewer']},
+ ai:{host:'ai.bittrees.org',roles:['operations-viewer']},wallet:{host:'wallet.bittrees.org',roles:['operations-viewer']},chat:{host:'chat.bittrees.org',roles:['operations-viewer']},roles:{host:'roles.bittrees.org',roles:['directory-viewer']},
  bounties:{host:'bounties.bittrees.org',roles:['moderator']},
 };
 export const scopeFor=project=>'ecosystem.'+project;
