@@ -40,7 +40,7 @@ try {
         safes: [{ address: ROOT, name: "bittrees.eth" }],
       };
     else if(url.pathname==='/api/controller')data={current:{document:current,revision:1},template,proposals:[],administrationBoundaries};
-    else if(url.pathname==='/api/controller/validate'){const document=req.postDataJSON().document;data={impact:policyImpact(current,document),document};}
+    else if(url.pathname==='/api/controller/validate'){const document=req.postDataJSON().document;await new Promise(resolve=>setTimeout(resolve,150));data={impact:policyImpact(current,document),document};}
     else if (url.pathname === "/api/safe/dashboard")
       return route.fulfill({
         status: 503,
@@ -106,6 +106,11 @@ try {
   await expect(prepare).toBeEnabled();
   await page.getByLabel('Policy document',{exact:true}).fill(JSON.stringify({...document,nonce:'b'.repeat(64)},null,2));
   await expect(prepare).toBeDisabled();
+  await page.getByRole('button',{name:'Validate and preview impact'}).click();
+  await page.getByLabel('Policy document',{exact:true}).fill(JSON.stringify({...document,nonce:'c'.repeat(64)},null,2));
+  await expect(page.getByRole('button',{name:'Validate and preview impact'})).toBeEnabled();
+  await expect(prepare).toBeDisabled();
+  await expect(page.getByRole('heading',{name:'Policy change impact'})).toHaveCount(0);
   await page.setViewportSize({width:390,height:844});
   await expect(page.getByLabel('Policy document',{exact:true})).toBeVisible();
   assert.deepEqual(errors,[]);
