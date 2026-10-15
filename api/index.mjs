@@ -25,6 +25,7 @@ export default async function handler(req,res){
  const send=(code,value)=>res.status(code).json(JSON.parse(JSON.stringify(value,(_,v)=>typeof v==='bigint'?v.toString():v)));
  try{
  const route=new URL(req.url,origin()).pathname.replace(/^\/api\/?/,'');
+ if(route==='shared-roles-health'&&req.method==='GET')return send(200,{protocol:'bittrees-roles-ecosystem-v1',project:'tld',configured:!!process.env.ROLES_ECOSYSTEM_REQUEST_PRIVATE_KEY&&!!process.env.ROLES_ECOSYSTEM_DECISION_PUBLIC_KEY});
  if(route==='health'&&req.method==='GET')return send(200,{ok:true,site:'tld.bittrees.org',controller:'bittrees.eth',scope:'controller-signed-connected-policy',safeDashboard:true,mcp:{endpoint:"/api/mcp",mode:"authenticated-preparation-only",safeApprovalRequired:true}});
  if(route==='mcp')return mcpHttp(req,res,{sql:process.env.DATABASE_URL?neon(process.env.DATABASE_URL):null,origin:origin()});
  if(route==='roles-feed')return handleRoleFeed(req,res);
