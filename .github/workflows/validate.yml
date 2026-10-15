@@ -17,3 +17,4 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node scripts/mcp-browser.mjs
       - run: node scripts/policy-lifecycle-browser.mjs
+      - run: node scripts/contributor-deployment-browser.mjs

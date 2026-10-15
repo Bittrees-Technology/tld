@@ -72,3 +72,13 @@ The authenticated preparation MCP is available at `/api/mcp`. Use **MCP connecti
 ## Database recovery after consolidation
 
 The former shared Neon project was retired on 15 October 2026. Retain its encrypted backups and recovery keys. Restore TLD-owned tables and Roles separately, then recreate the scoped foreign-table mapping before enabling writes. Preview and staging remain on separate branches. Rebuild rollback deployments with current environment values; old deployment snapshots reference retired databases.
+
+## Contributor contract deployment
+
+The root Safe's pending-transactions view includes **Prepare contributor deployment**. This prepares the reviewed Ethereum mainnet CREATE2 deployment through Safe CreateCall v1.4.1, preserving the contract address already configured in Gov, Research and Roles. The package in `shared/contributor-deployment.json` contains public bytecode and addresses only; the Roles signing private key remains in Roles' production secrets.
+
+Preparation verifies the root Safe, chain, helper runtime, init-code hash and derived address, and refuses an occupied address. The helper delegate call is specific to this reviewed deployment; ordinary transactions still use CALL. The existing queue-aware nonce selection, owner/proposer checks, Safe typed signatures, execution simulation and receipt checks remain in place. Preparation does not sign or publish anything. An owner must sign the proposal and separately approve the gas-paying execution.
+
+Deployment creates no contributor credential and grants no new Partner membership. Roles retains BGOV and majority-approval requirements; bittrees.eth remains root. After execution, verify finalized contract runtime and receipt before memorandum acknowledgment and first issuance. Do not replace this package without coordinating the exact address/hash and signer configuration in all three applications.
+
+Validation: `npm test`, `npm run build`, and `node scripts/contributor-deployment-browser.mjs`. Browser tests use synthetic wallets and APIs and never broadcast transactions.
