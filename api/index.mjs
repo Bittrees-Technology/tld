@@ -1,3 +1,4 @@
+import {buildBootstrapPolicy} from '../lib/bootstrap-policy.mjs';
 import {mcpHttp} from '../lib/mcp-http.mjs';
 import {issueMcpCredential,listMcpCredentials,revokeMcpCredential} from '../lib/mcp-credentials.mjs';
 import {invalidateSafeObservations} from '../lib/live.mjs';
@@ -93,6 +94,11 @@ export default async function handler(req,res){
  if(route==='controller'&&req.method==='GET'){
  const proposals=await sql`SELECT id,actor,payload,message,digest,safe_tx_hash,transaction_data,status,proof,created_at FROM tld_proposals ORDER BY created_at DESC LIMIT 50`;
  return send(200,{current:await authorityState(sql),template:await defaultPolicy(sql),proposals});
+ }
+ if(route==='controller/workflow-template'&&req.method==='GET'){
+ if(!access.write&&!access.manage)throw fail('Controller preparation access required',403);
+ const head=await authorityState(sql);const rows=await sql`SELECT document FROM workflow_definitions WHERE status<>'removed'`;
+ const document=buildBootstrapPolicy(head,rows.map(r=>r.document));return send(200,{document,summary:{administrator:'raging.eth',administratorWallet:'0xe5350d96fc3161bf5c385843ec5ee24e8b465b2f',deciders:document.partnership.initialPartners,rule:'Strict majority of active full partners',juniorPartnersVote:false,associatesVote:false,activation:'Controller Safe signatures, execution and finalized proof required'}});
  }
  if(route==='controller/prepare'&&req.method==='POST'){if(!access.write&&!access.manage)throw fail('Write access required',403);return send(200,await prepareController(sql,body,session.principal,state));}
  if(route==='controller/sync'&&req.method==='POST')return send(200,await synchronizeController(sql));
