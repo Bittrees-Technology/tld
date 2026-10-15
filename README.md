@@ -49,7 +49,7 @@ This integration does not change Snapshot's sequencer settings, treasury permiss
 
 ## Runtime and security
 
-Node 22+; React/Vite frontend and Vercel server functions. Existing Neon database, additive isolated `tld_` tables plus the established shared Roles policy tables. Ed25519-authenticated server-to-server decisions; Capital has a separate authority key pair. No identifiers or private workspace contents are embedded in the public frontend. APIs use no-store, exact-origin checks for browser writes, bounded input, schema validation, signature verification, and durable rate limits. Atomic compare-and-swap plus audit insertion prevents stale changes overwriting revocation.
+Node 22+; React/Vite frontend and Vercel server functions. Production database `bittrees_tld` uses login `tld_production` on the `main` branch of Neon project `bittrees-consolidated` (`holy-brook-94367840`, Frankfurt). Local `tld_` tables remain separate from Roles. The `roles_authority_head`, `roles_authority_policies` and `roles_audit` foreign tables reach `bittrees_roles` through the scoped `tld_roles_access` login. Ed25519-authenticated server-to-server decisions; Capital has a separate authority key pair. No identifiers or private workspace contents are embedded in the public frontend. APIs use no-store, exact-origin checks for browser writes, bounded input, schema validation, signature verification, and durable rate limits. Atomic compare-and-swap plus audit insertion prevents stale changes overwriting revocation.
 
 Local membership observations may be cached for up to 30 seconds; source UI updates every minute. Shared policy decisions are read per request; downstream signed-operation decisions have at most a 60-second lifetime and are checked before commit. Changes to ENS destinations fail closed and require a deliberate binding review.
 
@@ -68,3 +68,7 @@ Safe implementation references: [transaction workflow](https://docs.safe.global/
 ## MCP preparation interface
 
 The authenticated preparation MCP is available at `/api/mcp`. Use **MCP connections** after a fresh wallet sign-in to create a short-lived, revocable client credential. It can inspect and validate shared controller policies and prepare unsigned proposals; Safe signatures, execution and finalized activation remain mandatory. See [MCP setup and security](docs/mcp.md) for client configuration, supported tools and limitations.
+
+## Database recovery after consolidation
+
+The former shared Neon project was retired on 15 October 2026. Retain its encrypted backups and recovery keys. Restore TLD-owned tables and Roles separately, then recreate the scoped foreign-table mapping before enabling writes. Preview and staging remain on separate branches. Rebuild rollback deployments with current environment values; old deployment snapshots reference retired databases.
