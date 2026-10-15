@@ -1,3 +1,4 @@
+import {administrationTemplate,administrationBoundaries} from '../lib/administration-template.mjs';
 import {buildBootstrapPolicy} from '../lib/bootstrap-policy.mjs';
 import {mcpHttp} from '../lib/mcp-http.mjs';
 import {issueMcpCredential,listMcpCredentials,revokeMcpCredential} from '../lib/mcp-credentials.mjs';
@@ -8,7 +9,7 @@ import {verifyWalletMessage} from '../lib/signatures.mjs';
 import {generateTypedData} from '@safe-global/protocol-kit';
 import {hashMessage} from 'viem';
 import {SAFES,describeTransaction,safeDashboard,prepareTransaction,publishTransaction,transactionDetail,confirmTransaction,executionTransaction,executionReceipt,delegateTypedData,delegateAction,protocol} from '../lib/safes.mjs';
-import {synchronizeController,accessFor,authorityState,defaultPolicy,prepareController,activateController} from '../lib/controller.mjs';
+import {synchronizeController,accessFor,authorityState,defaultPolicy,validateSharedPolicy,prepareController,activateController} from '../lib/controller.mjs';
 import {handleRoleFeed} from '../lib/roles-feed.mjs';
 import {neon} from '@neondatabase/serverless';
 import {randomBytes,createHash,randomUUID,timingSafeEqual} from 'node:crypto';
@@ -93,13 +94,15 @@ export default async function handler(req,res){
  if(route==='capital/submit'&&req.method==='POST')return send(200,await submitCapital(body,session.principal));
  if(route==='controller'&&req.method==='GET'){
  const proposals=await sql`SELECT id,actor,payload,message,digest,safe_tx_hash,transaction_data,status,proof,created_at FROM tld_proposals ORDER BY created_at DESC LIMIT 50`;
- return send(200,{current:await authorityState(sql),template:await defaultPolicy(sql),proposals});
+ return send(200,{current:await authorityState(sql),template:await defaultPolicy(sql),administrationBoundaries,proposals});
  }
  if(route==='controller/workflow-template'&&req.method==='GET'){
  if(!access.write&&!access.manage)throw fail('Controller preparation access required',403);
  const head=await authorityState(sql);const rows=await sql`SELECT document FROM workflow_definitions WHERE status<>'removed'`;
  const document=buildBootstrapPolicy(head,rows.map(r=>r.document));return send(200,{document,summary:{administrator:'raging.eth',administratorWallet:'0xe5350d96fc3161bf5c385843ec5ee24e8b465b2f',deciders:document.partnership.initialPartners,rule:'Strict majority of active full partners',juniorPartnersVote:false,associatesVote:false,activation:'Controller Safe signatures, execution and finalized proof required'}});
  }
+ if(route==='controller/administration-template'&&req.method==='POST'){if(!access.write&&!access.manage)throw fail('Write access required',403);return send(200,{document:administrationTemplate(await defaultPolicy(sql),body),safeApprovalRequired:true});}
+ if(route==='controller/validate'&&req.method==='POST')return send(200,await validateSharedPolicy(sql,body.document));
  if(route==='controller/prepare'&&req.method==='POST'){if(!access.write&&!access.manage)throw fail('Write access required',403);return send(200,await prepareController(sql,body,session.principal,state));}
  if(route==='controller/sync'&&req.method==='POST')return send(200,await synchronizeController(sql));
  if(route==='controller/activate'&&req.method==='POST')return send(200,await activateController(sql,body.id,body.transactionHash));

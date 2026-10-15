@@ -13,7 +13,7 @@ test("Actual controller preparation saves only an unsigned proposal; shared auth
     await readFile(new URL("../schema.sql", import.meta.url), "utf8"),
   );
   await pg.exec(
-    "CREATE TABLE roles_authority_head(singleton boolean,revision integer,digest text); CREATE TABLE roles_authority_policies(digest text,document jsonb); INSERT INTO roles_authority_head VALUES(true,0,NULL)",
+    "CREATE TABLE roles_administration(singleton boolean,document jsonb); CREATE TABLE roles_authority_head(singleton boolean,revision integer,digest text); CREATE TABLE roles_authority_policies(digest text,document jsonb); INSERT INTO roles_authority_head VALUES(true,0,NULL)",
   );
   const sql = (ss, ...vv) =>
     pg
