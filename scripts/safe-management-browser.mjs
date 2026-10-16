@@ -1,20 +1,20 @@
 import {chromium,expect} from '@playwright/test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {resolve,extname} from 'node:path';
 import {ROOT,initial} from '../lib/policy.mjs';
-const browser=await chromium.launch(),origin='https://tld.test',root=resolve('dist'),actor='0x'+'2'.repeat(40),projectAddress='0x'+'3'.repeat(40),hash='0x'+'4'.repeat(64);const calls=[];
+const browser=await chromium.launch(),origin='https://tld.test',root=resolve('dist'),actor='0x'+'2'.repeat(40),projectAddress='0x'+'3'.repeat(40),hash='0x'+'4'.repeat(64);const calls=[];let includeBase=false;const dashboardReads=[];
 try{
  const context=await browser.newContext({viewport:{width:1280,height:1000}});
  await context.addInitScript(actor=>{window.walletRequests=[];window.ethereum={request:async x=>{window.walletRequests.push(x.method);if(x.method==='eth_accounts')return [actor];throw Error('Unexpected signing')}}},actor);
  await context.route('**/*',async route=>{
   const req=route.request(),url=new URL(req.url());if(url.origin!==origin)return route.abort();let data;
   const prepared={safe:ROOT,transaction:{to:ROOT,value:'0',nonce:7},typedData:{}};
-  if(url.pathname==='/api/workspace')data={principal:actor,revision:0,document:initial(),access:{read:true,write:true,manage:false},sources:[],memberships:[],audit:[],safes:[{address:ROOT,name:'bittrees.eth'}]};
+  if(url.pathname==='/api/workspace')data={principal:actor,revision:0,document:initial(),access:{read:true,write:true,manage:false},sources:[],memberships:[],audit:[],safes:[{address:ROOT,name:'bittrees.eth'},...(includeBase?[{address:ROOT,name:'Base Wallet',project:'wallet',projectSafe:true,chainId:8453}]:[])]};
   else if(url.pathname==='/api/sso/profile')data={status:'not-shared',fields:null};
   else if(url.pathname==='/api/sso/status')data={configured:true,action:null};
-  else if(url.pathname==='/api/safe/dashboard')data={state:{address:ROOT,owners:[actor],threshold:1,nonce:7,proposers:{status:'complete',delegates:[]}},balance:'0',modules:[],list:{ok:true,results:[{safeTxHash:hash,nonce:7,to:ROOT,value:'0',confirmations:[],isExecuted:false}],count:1,next:null}};
-  else if(url.pathname==='/api/safe/prepare'){const body=req.postDataJSON();assert.deepEqual(body,{safe:ROOT,kind:'reject',hash,nonce:7});calls.push('reject');data={...prepared,kind:'reject'};}
+  else if(url.pathname==='/api/safe/dashboard'){dashboardReads.push(Number(url.searchParams.get('chainId')));data={state:{chainId:Number(url.searchParams.get('chainId')),address:ROOT,owners:[actor],threshold:1,nonce:7,proposers:{status:'complete',delegates:[]}},balance:url.searchParams.get('chainId')==='8453'?'2':'0',modules:[],list:{ok:true,results:[{safeTxHash:hash,nonce:7,to:ROOT,value:'0',confirmations:[],isExecuted:false}],count:1,next:null}};}
+  else if(url.pathname==='/api/safe/prepare'){const body=req.postDataJSON();assert.deepEqual(body,{chainId:1,safe:ROOT,kind:'reject',hash,nonce:7});calls.push('reject');data={...prepared,kind:'reject'};}
   else if(url.pathname==='/api/safe/inspect'){const body=req.postDataJSON();assert.equal(body.address,projectAddress);calls.push('inspect');data={config:body,owners:[actor],threshold:1,version:'1.4.1'};}
   else if(url.pathname==='/api/controller/prepare'){const body=req.postDataJSON();assert.equal(body.action.type,'safe.register');assert.equal(body.action.project,'wallet');calls.push('register');data={...prepared,kind:'policy'};}
-  else if(url.pathname==='/api/safe/create'){const body=req.postDataJSON();assert.deepEqual(body.owners,[actor]);assert.equal(body.threshold,1);calls.push('create');data={...prepared,kind:'project-safe-deployment',projectSafe:{...body,address:projectAddress}};}
+  else if(url.pathname==='/api/safe/create'){const body=req.postDataJSON();assert.deepEqual(body.owners,[actor]);assert.equal(body.threshold,1);calls.push('create');data=body.chainId===1?{...prepared,chainId:1,kind:'project-safe-deployment',projectSafe:{...body,address:projectAddress}}:{chainId:body.chainId,kind:'project-safe-deployment',deploymentTransaction:{to:projectAddress,data:'0x1234',value:'0x0',chainId:'0x'+body.chainId.toString(16)},projectSafe:{...body,address:projectAddress}};}
   else if(url.pathname.startsWith('/api/'))throw Error('Unexpected API '+url.pathname);
   if(data)return route.fulfill({contentType:'application/json',body:JSON.stringify(data)});
   const path=resolve(root,(url.pathname.startsWith('/assets/')||url.pathname==='/favicon.svg')?'.'+url.pathname:'index.html');assert.ok(path.startsWith(root+'/'));return route.fulfill({contentType:{'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml'}[extname(path)]||'application/octet-stream',body:await readFile(path)});
@@ -32,6 +32,28 @@ try{
  await page.getByRole('button',{name:'Review deployment proposal',exact:true}).click();await expect(page.getByText('Predicted Safe: '+projectAddress)).toBeVisible();
  assert.deepEqual(calls,['reject','inspect','register','create']);assert.deepEqual(await page.evaluate(()=>window.walletRequests),['eth_accounts']);
  await page.getByRole('dialog').getByRole('button',{name:'×',exact:true}).click();
+ for(const [id,name] of [[8453,'Base'],[4663,'Robinhood'],[11155111,'Ethereum Sepolia'],[84532,'Base Sepolia'],[46630,'Robinhood Testnet']]){
+  await page.getByRole('combobox',{name:'Network',exact:true}).selectOption(String(id));
+  await expect(page.getByRole('combobox',{name:'Safe account',exact:true})).toBeDisabled();
+  await expect(page.getByText('No Safe registered on '+name+'. Choose a project above to register or prepare one.')).toBeVisible();
+  await expect(page.getByRole('row').filter({has:page.getByText('Governance',{exact:true})})).toContainText('Not registered');
+  await page.getByRole('row').filter({has:page.getByText('Technology',{exact:true})}).getByRole('button',{name:'Prepare new Safe',exact:true}).click();
+  await expect(page.getByLabel('Project identifier')).toHaveValue('technology');
+  await page.getByLabel('Signer addresses').fill(actor);
+  await page.getByRole('button',{name:'Review deployment proposal',exact:true}).click();
+  await expect(page.getByRole('dialog').getByText('Network: '+name,{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Deploy with wallet',exact:true})).toBeVisible();
+  await page.getByRole('dialog').getByRole('button',{name:'×',exact:true}).click();
+ }
+ assert.deepEqual(await page.evaluate(()=>window.walletRequests),['eth_accounts']);
  for(const width of [390,1280]){await page.setViewportSize({width,height:1000});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);}
- assert.deepEqual(errors,[]);console.log('Safe rejection, registration, creation review, no automatic signing and responsive layout passed.');
+ includeBase=true;await page.reload();
+ await expect(page.getByText('0 ETH',{exact:true})).toBeVisible();
+ await page.getByRole('combobox',{name:'Network',exact:true}).selectOption('8453');
+ await expect(page.getByText('2 ETH',{exact:true})).toBeVisible();
+ await expect(page.getByRole('link',{name:'Open in Safe'})).toHaveAttribute('href','https://app.safe.global/home?safe=base:'+ROOT);
+ await page.getByRole('combobox',{name:'Network',exact:true}).selectOption('1');
+ await expect(page.getByText('0 ETH',{exact:true})).toBeVisible();
+ assert.ok(dashboardReads.includes(1)&&dashboardReads.includes(8453));
+ assert.deepEqual(errors,[]);console.log('All six networks, subDAO preparation, Safe rejection, registration, creation review, no automatic signing and responsive layout passed.');
 }finally{await browser.close();}

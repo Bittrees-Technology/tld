@@ -21,8 +21,8 @@ export function createSafeCache({now=Date.now,ttl=15000,maxAge=300000}={}){
   }
  }
 }
-export const safeDataKey=(safe,view,offset)=>`${safe}:${view==='history'?'history':'pending'}:${view==='history'||view==='pending'?offset:0}`;
+export const safeDataKey=(safe,view,offset,chainId=1)=>`${chainId}:${safe}:${view==='history'?'history':'pending'}:${view==='history'||view==='pending'?offset:0}`;
 export function transactionStatus(tx,threshold){
- if(tx.isExecuted)return tx.isSuccessful?'Executed on Ethereum':'Execution failed';
- return (tx.confirmations?.length||0)>=threshold?'Ready to execute — not yet sent to Ethereum':'Awaiting signatures — not executed';
+ if(tx.isExecuted)return tx.isSuccessful?'Executed on-chain':'Execution failed';
+ return (tx.confirmations?.length||0)>=threshold?'Ready to execute — not yet sent to the network':'Awaiting signatures — not executed';
 }
