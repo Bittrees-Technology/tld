@@ -39,7 +39,7 @@ try {
         audit: [],
         safes: [{ address: ROOT, name: "bittrees.eth" }],
       };
-    else if(url.pathname==='/api/controller')data={current:{document:current,revision:1},template,proposals:[],administrationBoundaries};
+    else if(url.pathname==='/api/controller')data={current:{document:current,revision:1},template,proposals:[{id:'stale',payload:{kind:'shared-policy',document:{revision:0}},created_at:new Date().toISOString(),status:'superseded',statusReason:'The shared policy has advanced.',message:'Historical approval',safe_tx_hash:'0x123'},{id:'expired',payload:{kind:'shared-policy',document:{revision:2}},created_at:new Date().toISOString(),status:'expired',statusReason:'This policy has expired.',message:'Expired approval',safe_tx_hash:'0x456'}],administrationBoundaries};
     else if(url.pathname==='/api/controller/validate'){const document=req.postDataJSON().document;await new Promise(resolve=>setTimeout(resolve,150));data={impact:policyImpact(current,document),document};}
     else if (url.pathname === "/api/sso/profile") data={status:"not-shared",fields:null};
     else if (url.pathname === "/api/sso/status") data={configured:true,action:null};
@@ -96,6 +96,9 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(origin);
   await page.getByRole('button',{name:'Controller policies',exact:true}).click();
+  await expect(page.locator('#policy-stale')).toContainText('Superseded');
+  await expect(page.locator('#policy-expired')).toContainText('Expired');
+  for(const id of ['stale','expired']){await expect(page.locator('#policy-'+id).getByRole('button')).toHaveCount(0);await expect(page.locator('#policy-'+id).getByRole('textbox')).toHaveCount(0);}
   const prepare=page.getByRole('button',{name:'Prepare controller transaction',exact:true});
   await expect(prepare).toBeDisabled();
   await page.getByText('Review and renew individual grants',{exact:true}).click();
