@@ -1,3 +1,4 @@
+import {withSafeNetwork,safeNetwork} from '../lib/safe-network.mjs';
 import {tldSso} from '../lib/shared-sign-in.mjs';
 import {nodeRequest,nodeResponse,suppressSso} from '../shared/sso/client.mjs';
 import {administrationTemplate,administrationBoundaries} from '../lib/administration-template.mjs';
@@ -91,7 +92,7 @@ export default async function handler(req,res){
  if(!Array.isArray(body.addresses)||body.addresses.length>20||body.addresses.some(a=>typeof a!=='string'||!/^0x[a-f0-9]{40}$/i.test(a)||!allowed.has(a.toLowerCase())))throw fail('Choose up to 20 member wallets');
  return send(200,{names:await memberNames([...new Set(body.addresses.map(a=>a.toLowerCase()))])});
  }
- if(route.startsWith('safe/'))return await withSafeRegistry(registeredSafes(state.document),async()=>{
+ if(route.startsWith('safe/'))return await withSafeNetwork(req.method==='GET'?(new URL(req.url,origin()).searchParams.get('chainId')||1):(body.chainId??1),()=>withSafeRegistry(registeredSafes(state.document),async()=>{
  if(route==='safe/inspect'&&req.method==='POST')return send(200,await inspectProjectSafe(body));
  if(route==='safe/create'&&req.method==='POST'){if(!access.write&&!access.manage)throw fail('Preparation access required',403);return send(200,await prepareProjectSafe(body));}
  if(route==='safe/dashboard'&&req.method==='GET'){
@@ -104,11 +105,11 @@ export default async function handler(req,res){
  if(route==='safe/delegate-prepare'&&req.method==='POST')return send(200,delegateTypedData(body.delegate));
  if(['safe/propose','safe/confirm','safe/execute','safe/delegate'].includes(route)&&req.method==='POST'){
  const fn={'safe/propose':publishTransaction,'safe/confirm':confirmTransaction,'safe/execute':executionTransaction,'safe/delegate':delegateAction}[route];const sender=session.principal===ROOT?String(body.sender||'').toLowerCase():session.principal;if(!/^0x[a-f0-9]{40}$/.test(sender))throw fail('Connected signing wallet required');const result=await fn(body,sender);if(route!=='safe/execute')invalidateSafeObservations();
- await sql`INSERT INTO tld_safe_activity(actor,action,safe,reference) VALUES(${session.principal},${route},${body.safe},${result.safeTxHash||body.delegate||null})`;
+ await sql`INSERT INTO tld_safe_activity(actor,action,safe,reference) VALUES(${session.principal},${route+':chain:'+safeNetwork().id},${body.safe},${result.safeTxHash||body.delegate||null})`;
  return send(200,result);
  }
  return send(404,{error:'Unknown Safe operation'});
- });
+ }));
  if(route==='capital/prepare'&&req.method==='POST')return send(200,await prepareCapital(session.principal));
  if(route==='capital/submit'&&req.method==='POST')return send(200,await submitCapital(body,session.principal));
  if(route==='controller'&&req.method==='GET'){
