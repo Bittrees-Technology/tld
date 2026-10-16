@@ -27,3 +27,18 @@ test('rejection is bound to the original pending nonce and retired deployments c
  assert.throws(()=>validateRejection({...original,details:{isExecuted:true}},4,4),/executed/);
  await assert.rejects(prepareTransaction({kind:'contributor-deployment'}),/Unsupported/);
 });
+
+test('directory includes all projects and subDAOs without assigning unregistered accounts',async()=>{
+ const {projectSafeDirectory}=await import('../lib/project-directory.mjs');
+ const rows=projectSafeDirectory(registeredSafes({}));
+ assert.equal(rows.length,27);
+ assert.equal(new Set(rows.map(r=>r.id)).size,27);
+ assert.deepEqual(rows.filter(r=>r.kind==='SubDAO').map(r=>r.id),['technology','business','community']);
+ assert.equal(rows.filter(r=>!r.safe).length,22);
+ assert.equal(rows.find(r=>r.id==='tld').shared,true);
+ assert.equal(rows.find(r=>r.id==='gov').safe.name,'gov.bittrees.eth');
+ const registered=projectSafeDirectory(registeredSafes({projectSafes:[{project:'technology',label:'Technology',address,ens:null},{project:'workflows',label:'Workflows',address:owner,ens:null}]}));
+ assert.equal(registered.find(r=>r.id==='technology').safe.address,address);
+ assert.equal(registered.find(r=>r.id==='workflow').safe.address,owner);
+ assert.equal(registered.length,27);
+});

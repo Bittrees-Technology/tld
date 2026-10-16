@@ -22,11 +22,13 @@ try{
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(origin);
  await expect(page.getByRole('button',{name:'Prepare contributor deployment',exact:true})).toHaveCount(0);
  await page.getByRole('button',{name:'Reject',exact:true}).click();await expect(page.getByRole('heading',{name:'Review rejection'})).toBeVisible();await expect(page.getByText(/cancels all competing proposals/)).toBeVisible();await page.getByRole('dialog').getByRole('button',{name:'×',exact:true}).click();
- await page.getByRole('button',{name:'Manage project Safes',exact:true}).click();
- await page.getByLabel('Project identifier').fill('wallet');await page.getByLabel('Safe display name').fill('Wallet treasury');await page.getByLabel('Deployed Safe address').fill(projectAddress);
+ await expect(page.getByRole('heading',{name:'Projects & subDAOs'})).toBeVisible();
+ for(const name of ['Technology','Business','Community'])await expect(page.getByRole('row').filter({has:page.getByText(name,{exact:true})})).toBeVisible();
+ await page.getByRole('row').filter({has:page.getByText('Wallet',{exact:true})}).getByRole('button',{name:'Register existing Safe',exact:true}).click();
+ await expect(page.getByLabel('Project identifier')).toHaveValue('wallet');await page.getByLabel('Safe display name').fill('Wallet treasury');await page.getByLabel('Deployed Safe address').fill(projectAddress);
  await page.getByRole('button',{name:'Verify Safe',exact:true}).click();await page.getByRole('button',{name:'Prepare controller registration',exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible();await page.getByRole('dialog').getByRole('button',{name:'×',exact:true}).click();
- await page.getByRole('button',{name:'Manage project Safes',exact:true}).click();await page.getByRole('button',{name:'Prepare new Safe',exact:true}).click();
- await page.getByLabel('Project identifier').fill('wallet');await page.getByLabel('Safe display name').fill('Wallet treasury');await page.getByLabel('Signer addresses').fill(actor);
+ await page.getByRole('row').filter({has:page.getByText('Wallet',{exact:true})}).getByRole('button',{name:'Prepare new Safe',exact:true}).click();
+ await expect(page.getByLabel('Project identifier')).toHaveValue('wallet');await page.getByLabel('Safe display name').fill('Wallet treasury');await page.getByLabel('Signer addresses').fill(actor);
  await page.getByRole('button',{name:'Review deployment proposal',exact:true}).click();await expect(page.getByText('Predicted Safe: '+projectAddress)).toBeVisible();
  assert.deepEqual(calls,['reject','inspect','register','create']);assert.deepEqual(await page.evaluate(()=>window.walletRequests),['eth_accounts']);
  await page.getByRole('dialog').getByRole('button',{name:'×',exact:true}).click();
