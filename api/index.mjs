@@ -1,3 +1,5 @@
+import {tldSso} from '../lib/shared-sign-in.mjs';
+import {nodeRequest,nodeResponse,suppressSso} from '../shared/sso/client.mjs';
 import {administrationTemplate,administrationBoundaries} from '../lib/administration-template.mjs';
 import {buildBootstrapPolicy} from '../lib/bootstrap-policy.mjs';
 import {mcpHttp} from '../lib/mcp-http.mjs';
@@ -29,6 +31,17 @@ export default async function handler(req,res){
  if(route==='health'&&req.method==='GET')return send(200,{ok:true,site:'tld.bittrees.org',controller:'bittrees.eth',scope:'controller-signed-connected-policy',safeDashboard:true,mcp:{endpoint:"/api/mcp",mode:"authenticated-preparation-only",safeApprovalRequired:true}});
  if(route==='mcp')return mcpHttp(req,res,{sql:process.env.DATABASE_URL?neon(process.env.DATABASE_URL):null,origin:origin()});
  if(route==='roles-feed')return handleRoleFeed(req,res);
+ if(route.startsWith('sso/')){
+  const sql=process.env.DATABASE_URL?neon(process.env.DATABASE_URL):null;
+  if(process.env.BITTREES_SSO_ENABLED==='1'&&sql){
+   const key=hash(`sso|${req.headers['x-forwarded-for']||'unknown'}|${Math.floor(Date.now()/600000)}`);
+   const [limit]=await sql`INSERT INTO tld_limits(key,count,expires_at) VALUES(${key},1,now()+interval '10 minutes') ON CONFLICT(key) DO UPDATE SET count=tld_limits.count+1 RETURNING count`;
+   if(limit.count>100)throw fail('Too many requests. Retry shortly.',429);
+  }
+  return nodeResponse(await tldSso(sql)(await nodeRequest(req,origin())),res);
+ }
+
+ if(route==='workspace'&&req.method==='GET'&&!/^[0-9a-f]{64}$/.test(cookie(req,'__Host-tld')))throw fail('Connect and sign in to access the workspace.',401);
  if(!['GET','POST'].includes(req.method))return send(405,{error:'Method not allowed'});
  if(req.method==='POST'&&req.headers.origin!==origin())throw fail('Request origin rejected',403);
  if(!process.env.DATABASE_URL)throw fail('Storage is not configured',503);
@@ -63,7 +76,7 @@ export default async function handler(req,res){
  const sid=token();await sql`INSERT INTO tld_sessions(hash,principal,expires_at,authenticated_at) VALUES(${hash(sid)},${challenge.address},now()+interval '8 hours',now())`;
  setCookie(res,'__Host-tld',sid,28800);return send(200,{ok:true});
  }
- if(route==='auth/logout'&&req.method==='POST'){await sql`DELETE FROM tld_sessions WHERE hash=${hash(cookie(req,'__Host-tld'))}`;setCookie(res,'__Host-tld','',0);return send(200,{ok:true});}
+ if(route==='auth/logout'&&req.method==='POST'){await sql`DELETE FROM tld_sessions WHERE hash=${hash(cookie(req,'__Host-tld'))}`;setCookie(res,'__Host-tld','',0);suppressSso(res,origin(),'bt-sso-tld');return send(200,{ok:true});}
  const [session]=await sql`SELECT principal FROM tld_sessions WHERE hash=${hash(cookie(req,'__Host-tld'))} AND expires_at>now()`;
  if(!session)throw fail('Connect and sign in to access the workspace.',401);
  const [state]=await sql`SELECT revision,document FROM tld_state WHERE singleton=true`;
