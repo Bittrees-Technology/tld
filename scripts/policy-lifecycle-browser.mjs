@@ -41,6 +41,7 @@ try {
       };
     else if(url.pathname==='/api/controller')data={current:{document:current,revision:1},template,proposals:[],administrationBoundaries};
     else if(url.pathname==='/api/controller/validate'){const document=req.postDataJSON().document;await new Promise(resolve=>setTimeout(resolve,150));data={impact:policyImpact(current,document),document};}
+    else if (url.pathname === "/api/sso/profile") data={status:"not-shared",fields:null};
     else if (url.pathname === "/api/sso/status") data={configured:true,action:null};
     else if (url.pathname === "/api/safe/dashboard")
       return route.fulfill({
