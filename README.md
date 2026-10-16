@@ -82,3 +82,9 @@ Preparation verifies the root Safe, chain, helper runtime, init-code hash and de
 Deployment creates no contributor credential and grants no new Partner membership. Roles retains BGOV and majority-approval requirements; bittrees.eth remains root. After execution, verify finalized contract runtime and receipt before memorandum acknowledgment and first issuance. Do not replace this package without coordinating the exact address/hash and signer configuration in all three applications.
 
 Validation: `npm test`, `npm run build`, and `node scripts/contributor-deployment-browser.mjs`. Browser tests use synthetic wallets and APIs and never broadcast transactions.
+
+## Shared wallet sign-in
+
+TLD uses the canonical Bittrees wallet-only login card, with its branch favicon beside the product title. `shared/sso` comes from Roles; `lib/shared-sign-in.mjs` adapts shared identity to the existing native session. Register `tld` at the exact `APP_ORIGIN` in the Roles broker before enabling the three `BITTREES_SSO_*` server variables.
+
+A handoff requires current TLD access and reuses no plaintext credential or wallet signature. Every protected API still checks current membership and Roles authority. Root-controller sign-in remains a separate native Safe proof and cannot be established or published by shared sign-in. Contract-wallet options remain below the common card. Native session lifetime is capped at eight hours and the original shared proof expiry; the original authentication timestamp is retained, so an old shared login cannot satisfy the five-minute freshness requirement for issuing an MCP credential. Local sign-out deletes the native session and suppresses automatic resumption. Controller transactions, Safe thresholds and wallet execution approvals are unchanged.
