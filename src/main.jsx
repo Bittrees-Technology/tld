@@ -1,3 +1,4 @@
+import {startVisiblePolling} from '../lib/visible-polling.mjs';
 import McpConnections from './McpConnections.jsx';
 import React,{useEffect,useState} from 'react';
 import {createRoot} from 'react-dom/client';
@@ -16,7 +17,7 @@ function SharedSignIn({revision}){useSharedSignIn(revision);return null;}
 function App(){
  const [data,setData]=useState(null),[tab,setTab]=useState(/^[a-f0-9-]{36}$/.test(new URLSearchParams(location.search).get('policy')||'')?'Controller policies':'Safes'),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[loading,setLoading]=useState(true),[modal,setModal]=useState(null),[safe,setSafe]=useState(false),[message,setMessage]=useState(''),[sig,setSig]=useState(''),[safePrepared,setSafePrepared]=useState(null);
  async function refresh(){try{setData(await api('workspace'));}catch(e){if(e.status===401||e.status===403)setData(null);if(e.status!==401)setError(e.message);}finally{setLoading(false);}}
- useEffect(()=>{refresh();const id=setInterval(()=>refresh(),60000);return()=>clearInterval(id)},[]);
+ useEffect(()=>startVisiblePolling(refresh,{intervalMs:60000}),[]);
  async function run(fn){setBusy(true);setError('');setNotice('');try{await fn()}catch(e){setError(e.message)}finally{setBusy(false)}}
  async function connect(){await run(async()=>{if(!window.ethereum)throw Error('Open this site in your wallet browser, or use the Safe / contract wallet option.');const [address]=await window.ethereum.request({method:'eth_requestAccounts'});const c=await api('auth/challenge',{address});const bytes='0x'+Array.from(new TextEncoder().encode(c.message),v=>v.toString(16).padStart(2,'0')).join('');const signature=await window.ethereum.request({method:'personal_sign',params:[bytes,address]});await api('auth/verify',{signature});await refresh();});}
  async function save(action){await run(async()=>{if(action.type!=='entry.create'){const proposal=await api('controller/prepare',{kind:'workspace-action',action});setSafePrepared(proposal);setTab('Safes');setModal(null);setNotice('Role change prepared. It takes effect only after the controller transaction executes and is finalized.');return;}await api('action',{revision:data.revision,action});setModal(null);setNotice('Changes saved.');await refresh();});}
