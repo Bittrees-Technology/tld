@@ -35,6 +35,7 @@ try {
         audit: [],
         safes: [{ address: ROOT, name: "bittrees.eth" }],
       };
+    else if (url.pathname === "/api/sso/profile") data={status:"not-shared",fields:null};
     else if (url.pathname === "/api/sso/status") data={configured:true,action:null};
     else if (url.pathname === "/api/safe/dashboard")
       return route.fulfill({

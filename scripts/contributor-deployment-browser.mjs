@@ -4,6 +4,7 @@ const browser=await chromium.launch(),origin='https://tld.test',root=resolve('di
 try{const context=await browser.newContext({viewport:{width:1280,height:1000}});await context.addInitScript(({actor})=>{window.walletRequests=[];window.ethereum={request:async x=>{window.walletRequests.push(x.method);if(x.method==='eth_accounts')return [actor];throw Error('No signing during preparation');}};},{actor});
 await context.route('**/*',async route=>{const req=route.request(),url=new URL(req.url());if(url.origin!==origin)return route.abort();let data;
 if(url.pathname==='/api/workspace')data={principal:actor,revision:0,document:initial(),access:{read:true,write:true,manage:false},sources:[],memberships:[],audit:[],safes:[{address:ROOT,name:'bittrees.eth'},{address:other,name:'Other Safe'}]};
+else if(url.pathname==='/api/sso/profile')data={status:'not-shared',fields:null};
 else if(url.pathname==='/api/sso/status')data={configured:true,action:null};
 else if(url.pathname==='/api/safe/dashboard')data={state:{address:url.searchParams.get('safe'),owners:[actor],threshold:1,nonce:7,proposers:{status:'complete',delegates:[]}},balance:'0',modules:[],guard:other,fallback:other,list:{ok:true,results:[],count:0,next:null}};
 else if(url.pathname==='/api/safe/prepare'){assert.deepEqual(req.postDataJSON(),{safe:ROOT,kind:'contributor-deployment'});prepared++;data={safe:ROOT,kind:'contributor-deployment',deployment:manifest,transaction:{...manifest.safeTransaction,nonce:9},typedData:{}};}
