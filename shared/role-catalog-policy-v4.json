@@ -1,0 +1,603 @@
+{
+  "version": 1,
+  "scopes": [
+    {
+      "id": "bittrees",
+      "parent": null,
+      "name": "Bittrees",
+      "kind": "organization"
+    },
+    {
+      "id": "dao:gov",
+      "parent": "bittrees",
+      "name": "Governance",
+      "kind": "dao"
+    },
+    {
+      "id": "dao:research",
+      "parent": "bittrees",
+      "name": "Research",
+      "kind": "dao"
+    },
+    {
+      "id": "dao:capital",
+      "parent": "bittrees",
+      "name": "Capital",
+      "kind": "dao"
+    },
+    {
+      "id": "dao:operations",
+      "parent": "bittrees",
+      "name": "Operations",
+      "kind": "dao"
+    },
+    {
+      "id": "dao:technology",
+      "parent": "dao:gov",
+      "name": "Technology",
+      "kind": "dao"
+    },
+    {
+      "id": "dao:business",
+      "parent": "dao:gov",
+      "name": "Business",
+      "kind": "dao"
+    },
+    {
+      "id": "dao:community",
+      "parent": "dao:gov",
+      "name": "Community",
+      "kind": "dao"
+    },
+    {
+      "id": "project:gov",
+      "parent": "dao:gov",
+      "name": "Gov",
+      "kind": "project"
+    },
+    {
+      "id": "project:research",
+      "parent": "dao:research",
+      "name": "Research",
+      "kind": "project"
+    },
+    {
+      "id": "project:workflow",
+      "parent": "dao:operations",
+      "name": "workflow.bittrees.org",
+      "kind": "project"
+    },
+    {
+      "id": "project:capital",
+      "parent": "dao:operations",
+      "name": "capital.bittrees.org",
+      "kind": "project"
+    },
+    {
+      "id": "project:news",
+      "parent": "dao:operations",
+      "name": "news.bittrees.org",
+      "kind": "project"
+    },
+    {
+      "id": "project:crm",
+      "parent": "dao:operations",
+      "name": "crm.bittrees.org",
+      "kind": "project"
+    },
+    {
+      "id": "project:autonote",
+      "parent": "dao:operations",
+      "name": "autonote.bittrees.org",
+      "kind": "project"
+    },
+    {
+      "id": "project:insights",
+      "parent": "dao:operations",
+      "name": "insights.bittrees.org",
+      "kind": "project"
+    },
+    {
+      "id": "project:mercado",
+      "parent": "dao:operations",
+      "name": "mercado.bittrees.org",
+      "kind": "project"
+    },
+    {
+      "id": "project:mail",
+      "parent": "dao:operations",
+      "name": "mail.bittrees.org",
+      "kind": "project"
+    },
+    {
+      "id": "project:tld",
+      "parent": "dao:operations",
+      "name": "bittrees-tld.vercel.app",
+      "kind": "project"
+    },
+    {
+      "id": "project:mcp",
+      "parent": "dao:operations",
+      "name": "mcp.bittrees.org",
+      "kind": "project"
+    },
+    {
+      "id": "project:ai",
+      "parent": "dao:operations",
+      "name": "ai.bittrees.org",
+      "kind": "project"
+    },
+    {
+      "id": "project:wallet",
+      "parent": "dao:operations",
+      "name": "wallet.bittrees.org",
+      "kind": "project"
+    },
+    {
+      "id": "project:chat",
+      "parent": "dao:operations",
+      "name": "chat.bittrees.org",
+      "kind": "project"
+    },
+    {
+      "id": "project:roles",
+      "parent": "dao:operations",
+      "name": "roles.bittrees.org",
+      "kind": "project"
+    },
+    {
+      "id": "project:bounties",
+      "parent": "dao:operations",
+      "name": "bounties.bittrees.org",
+      "kind": "project"
+    }
+  ],
+  "roles": [
+    {
+      "id": "ecosystem.gov.admin",
+      "name": "gov admin",
+      "scope": "project:gov",
+      "description": "Shared project role. Private ownership, workspace membership and transaction approvals remain required.",
+      "permissions": [
+        {
+          "source": "ecosystem.gov",
+          "action": "role.admin",
+          "resource": "project:gov"
+        }
+      ]
+    },
+    {
+      "id": "ecosystem.gov.moderator",
+      "name": "gov moderator",
+      "scope": "project:gov",
+      "description": "Shared project role. Private ownership, workspace membership and transaction approvals remain required.",
+      "permissions": [
+        {
+          "source": "ecosystem.gov",
+          "action": "role.moderator",
+          "resource": "project:gov"
+        }
+      ]
+    },
+    {
+      "id": "ecosystem.gov.operations",
+      "name": "gov operations",
+      "scope": "project:gov",
+      "description": "Shared project role. Private ownership, workspace membership and transaction approvals remain required.",
+      "permissions": [
+        {
+          "source": "ecosystem.gov",
+          "action": "role.operations",
+          "resource": "project:gov"
+        }
+      ]
+    },
+    {
+      "id": "ecosystem.research.executive",
+      "name": "research executive",
+      "scope": "project:research",
+      "description": "Shared project role. Private ownership, workspace membership and transaction approvals remain required.",
+      "permissions": [
+        {
+          "source": "ecosystem.research",
+          "action": "role.executive",
+          "resource": "project:research"
+        }
+      ]
+    },
+    {
+      "id": "ecosystem.research.assistant",
+      "name": "research assistant",
+      "scope": "project:research",
+      "description": "Shared project role. Private ownership, workspace membership and transaction approvals remain required.",
+      "permissions": [
+        {
+          "source": "ecosystem.research",
+          "action": "role.assistant",
+          "resource": "project:research"
+        }
+      ]
+    },
+    {
+      "id": "ecosystem.research.researcher",
+      "name": "research researcher",
+      "scope": "project:research",
+      "description": "Shared project role. Private ownership, workspace membership and transaction approvals remain required.",
+      "permissions": [
+        {
+          "source": "ecosystem.research",
+          "action": "role.researcher",
+          "resource": "project:research"
+        }
+      ]
+    },
+    {
+      "id": "ecosystem.research.steward",
+      "name": "research steward",
+      "scope": "project:research",
+      "description": "Shared project role. Private ownership, workspace membership and transaction approvals remain required.",
+      "permissions": [
+        {
+          "source": "ecosystem.research",
+          "action": "role.steward",
+          "resource": "project:research"
+        }
+      ]
+    },
+    {
+      "id": "ecosystem.news.moderator",
+      "name": "news moderator",
+      "scope": "project:news",
+      "description": "Shared project role. Private ownership, workspace membership and transaction approvals remain required.",
+      "permissions": [
+        {
+          "source": "ecosystem.news",
+          "action": "role.moderator",
+          "resource": "project:news"
+        }
+      ]
+    },
+    {
+      "id": "ecosystem.news.editor",
+      "name": "news editor",
+      "scope": "project:news",
+      "description": "Shared project role. Private ownership, workspace membership and transaction approvals remain required.",
+      "permissions": [
+        {
+          "source": "ecosystem.news",
+          "action": "role.editor",
+          "resource": "project:news"
+        }
+      ]
+    },
+    {
+      "id": "ecosystem.news.admin",
+      "name": "news admin",
+      "scope": "project:news",
+      "description": "Shared project role. Private ownership, workspace membership and transaction approvals remain required.",
+      "permissions": [
+        {
+          "source": "ecosystem.news",
+          "action": "role.admin",
+          "resource": "project:news"
+        }
+      ]
+    },
+    {
+      "id": "ecosystem.news.super-admin",
+      "name": "news super_admin",
+      "scope": "project:news",
+      "description": "Shared project role. Private ownership, workspace membership and transaction approvals remain required.",
+      "permissions": [
+        {
+          "source": "ecosystem.news",
+          "action": "role.super-admin",
+          "resource": "project:news"
+        }
+      ]
+    },
+    {
+      "id": "ecosystem.insights.administrator",
+      "name": "insights administrator",
+      "scope": "project:insights",
+      "description": "Shared project role. Private ownership, workspace membership and transaction approvals remain required.",
+      "permissions": [
+        {
+          "source": "ecosystem.insights",
+          "action": "role.administrator",
+          "resource": "project:insights"
+        }
+      ]
+    },
+    {
+      "id": "ecosystem.mercado.owner",
+      "name": "mercado owner",
+      "scope": "project:mercado",
+      "description": "Shared project role. Private ownership, workspace membership and transaction approvals remain required.",
+      "permissions": [
+        {
+          "source": "ecosystem.mercado",
+          "action": "role.owner",
+          "resource": "project:mercado"
+        }
+      ]
+    },
+    {
+      "id": "ecosystem.mercado.admin",
+      "name": "mercado admin",
+      "scope": "project:mercado",
+      "description": "Shared project role. Private ownership, workspace membership and transaction approvals remain required.",
+      "permissions": [
+        {
+          "source": "ecosystem.mercado",
+          "action": "role.admin",
+          "resource": "project:mercado"
+        }
+      ]
+    },
+    {
+      "id": "ecosystem.mercado.dealer-manager",
+      "name": "mercado dealer_manager",
+      "scope": "project:mercado",
+      "description": "Shared project role. Private ownership, workspace membership and transaction approvals remain required.",
+      "permissions": [
+        {
+          "source": "ecosystem.mercado",
+          "action": "role.dealer-manager",
+          "resource": "project:mercado"
+        }
+      ]
+    },
+    {
+      "id": "ecosystem.mercado.support",
+      "name": "mercado support",
+      "scope": "project:mercado",
+      "description": "Shared project role. Private ownership, workspace membership and transaction approvals remain required.",
+      "permissions": [
+        {
+          "source": "ecosystem.mercado",
+          "action": "role.support",
+          "resource": "project:mercado"
+        }
+      ]
+    },
+    {
+      "id": "ecosystem.mercado.catalog-manager",
+      "name": "mercado catalog_manager",
+      "scope": "project:mercado",
+      "description": "Shared project role. Private ownership, workspace membership and transaction approvals remain required.",
+      "permissions": [
+        {
+          "source": "ecosystem.mercado",
+          "action": "role.catalog-manager",
+          "resource": "project:mercado"
+        }
+      ]
+    },
+    {
+      "id": "ecosystem.mercado.offer-manager",
+      "name": "mercado offer_manager",
+      "scope": "project:mercado",
+      "description": "Shared project role. Private ownership, workspace membership and transaction approvals remain required.",
+      "permissions": [
+        {
+          "source": "ecosystem.mercado",
+          "action": "role.offer-manager",
+          "resource": "project:mercado"
+        }
+      ]
+    },
+    {
+      "id": "ecosystem.mercado.vendor-manager",
+      "name": "mercado vendor_manager",
+      "scope": "project:mercado",
+      "description": "Shared project role. Private ownership, workspace membership and transaction approvals remain required.",
+      "permissions": [
+        {
+          "source": "ecosystem.mercado",
+          "action": "role.vendor-manager",
+          "resource": "project:mercado"
+        }
+      ]
+    },
+    {
+      "id": "ecosystem.mail.super-admin",
+      "name": "mail super_admin",
+      "scope": "project:mail",
+      "description": "Shared project role. Private ownership, workspace membership and transaction approvals remain required.",
+      "permissions": [
+        {
+          "source": "ecosystem.mail",
+          "action": "role.super-admin",
+          "resource": "project:mail"
+        }
+      ]
+    },
+    {
+      "id": "ecosystem.mail.mail-admin",
+      "name": "mail mail_admin",
+      "scope": "project:mail",
+      "description": "Shared project role. Private ownership, workspace membership and transaction approvals remain required.",
+      "permissions": [
+        {
+          "source": "ecosystem.mail",
+          "action": "role.mail-admin",
+          "resource": "project:mail"
+        }
+      ]
+    },
+    {
+      "id": "ecosystem.mail.auditor",
+      "name": "mail auditor",
+      "scope": "project:mail",
+      "description": "Shared project role. Private ownership, workspace membership and transaction approvals remain required.",
+      "permissions": [
+        {
+          "source": "ecosystem.mail",
+          "action": "role.auditor",
+          "resource": "project:mail"
+        }
+      ]
+    },
+    {
+      "id": "ecosystem.mcp.operations-viewer",
+      "name": "mcp operations-viewer",
+      "scope": "project:mcp",
+      "description": "Shared project role. Private ownership, workspace membership and transaction approvals remain required.",
+      "permissions": [
+        {
+          "source": "ecosystem.mcp",
+          "action": "role.operations-viewer",
+          "resource": "project:mcp"
+        }
+      ]
+    },
+    {
+      "id": "ecosystem.ai.operations-viewer",
+      "name": "ai operations-viewer",
+      "scope": "project:ai",
+      "description": "Shared project role. Private ownership, workspace membership and transaction approvals remain required.",
+      "permissions": [
+        {
+          "source": "ecosystem.ai",
+          "action": "role.operations-viewer",
+          "resource": "project:ai"
+        }
+      ]
+    },
+    {
+      "id": "ecosystem.wallet.operations-viewer",
+      "name": "wallet operations-viewer",
+      "scope": "project:wallet",
+      "description": "Shared project role. Private ownership, workspace membership and transaction approvals remain required.",
+      "permissions": [
+        {
+          "source": "ecosystem.wallet",
+          "action": "role.operations-viewer",
+          "resource": "project:wallet"
+        }
+      ]
+    },
+    {
+      "id": "ecosystem.chat.operations-viewer",
+      "name": "chat operations-viewer",
+      "scope": "project:chat",
+      "description": "Shared project role. Private ownership, workspace membership and transaction approvals remain required.",
+      "permissions": [
+        {
+          "source": "ecosystem.chat",
+          "action": "role.operations-viewer",
+          "resource": "project:chat"
+        }
+      ]
+    },
+    {
+      "id": "ecosystem.roles.directory-viewer",
+      "name": "roles directory-viewer",
+      "scope": "project:roles",
+      "description": "Shared project role. Private ownership, workspace membership and transaction approvals remain required.",
+      "permissions": [
+        {
+          "source": "ecosystem.roles",
+          "action": "role.directory-viewer",
+          "resource": "project:roles"
+        }
+      ]
+    },
+    {
+      "id": "ecosystem.bounties.moderator",
+      "name": "bounties moderator",
+      "scope": "project:bounties",
+      "description": "Shared project role. Private ownership, workspace membership and transaction approvals remain required.",
+      "permissions": [
+        {
+          "source": "ecosystem.bounties",
+          "action": "role.moderator",
+          "resource": "project:bounties"
+        }
+      ]
+    },
+    {
+      "id": "bittrees.member",
+      "name": "Bittrees member",
+      "scope": "bittrees",
+      "description": "Organization membership. Does not grant product access or administrative power.",
+      "permissions": []
+    },
+    {
+      "id": "dao.gov.contributor",
+      "name": "DAO contributor",
+      "scope": "dao:gov",
+      "description": "A scoped contributor designation. Administration requires a separate delegation.",
+      "permissions": []
+    },
+    {
+      "id": "dao.research.contributor",
+      "name": "DAO contributor",
+      "scope": "dao:research",
+      "description": "A scoped contributor designation. Administration requires a separate delegation.",
+      "permissions": []
+    },
+    {
+      "id": "dao.capital.contributor",
+      "name": "DAO contributor",
+      "scope": "dao:capital",
+      "description": "A scoped contributor designation. Administration requires a separate delegation.",
+      "permissions": []
+    },
+    {
+      "id": "dao.operations.contributor",
+      "name": "DAO contributor",
+      "scope": "dao:operations",
+      "description": "A scoped contributor designation. Administration requires a separate delegation.",
+      "permissions": []
+    },
+    {
+      "id": "dao.technology.contributor",
+      "name": "DAO contributor",
+      "scope": "dao:technology",
+      "description": "A scoped contributor designation. Administration requires a separate delegation.",
+      "permissions": []
+    },
+    {
+      "id": "dao.business.contributor",
+      "name": "DAO contributor",
+      "scope": "dao:business",
+      "description": "A scoped contributor designation. Administration requires a separate delegation.",
+      "permissions": []
+    },
+    {
+      "id": "dao.community.contributor",
+      "name": "DAO contributor",
+      "scope": "dao:community",
+      "description": "A scoped contributor designation. Administration requires a separate delegation.",
+      "permissions": []
+    },
+    {
+      "id": "project.gov.moderator",
+      "name": "Project moderator",
+      "scope": "project:gov",
+      "description": "May moderate the project community only when both the controller policy and project enforcement permit it.",
+      "permissions": [
+        {
+          "source": "gov",
+          "action": "community.moderation.manage",
+          "resource": "community-registry"
+        }
+      ]
+    },
+    {
+      "id": "project.research.moderator",
+      "name": "Project moderator",
+      "scope": "project:research",
+      "description": "May moderate the project community only when both the controller policy and project enforcement permit it.",
+      "permissions": [
+        {
+          "source": "research",
+          "action": "community.moderation.manage",
+          "resource": "community-registry"
+        }
+      ]
+    }
+  ]
+}

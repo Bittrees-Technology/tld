@@ -15,6 +15,7 @@ export const ecosystemSources={
  mail:{host:'mail.bittrees.org',roles:['super_admin','mail_admin','auditor']},
  tld:{host:'bittrees-tld.vercel.app',roles:[]},mcp:{host:'mcp.bittrees.org',roles:['operations-viewer']},
  ai:{host:'ai.bittrees.org',roles:['operations-viewer']},wallet:{host:'wallet.bittrees.org',roles:['operations-viewer']},chat:{host:'chat.bittrees.org',roles:['operations-viewer']},roles:{host:'roles.bittrees.org',roles:['directory-viewer']},
+ agent:{host:'agent.bittrees.org',roles:['operations-viewer']},verse:{host:'verse.bittrees.org',roles:['operations-viewer']},
  bounties:{host:'bounties.bittrees.org',roles:['moderator']},
 };
 export const scopeFor=project=>'ecosystem.'+project;
