@@ -10,7 +10,7 @@ import {prepareCapital,submitCapital} from '../lib/capital-actions.mjs';
 import {verifyWalletMessage} from '../lib/signatures.mjs';
 import {generateTypedData} from '@safe-global/protocol-kit';
 import {hashMessage} from 'viem';
-import {SAFES,describeTransaction,safeDashboard,prepareTransaction,publishTransaction,transactionDetail,confirmTransaction,executionTransaction,executionReceipt,delegateTypedData,delegateAction,protocol} from '../lib/safes.mjs';
+import {registeredSafes,withSafeRegistry,inspectProjectSafe,prepareProjectSafe,SAFES,describeTransaction,safeDashboard,prepareTransaction,publishTransaction,transactionDetail,confirmTransaction,executionTransaction,executionReceipt,delegateTypedData,delegateAction,protocol} from '../lib/safes.mjs';
 import {synchronizeController,accessFor,authorityState,defaultPolicy,validateSharedPolicy,prepareController,activateController} from '../lib/controller.mjs';
 import {handleRoleFeed} from '../lib/roles-feed.mjs';
 import {neon} from '@neondatabase/serverless';
@@ -91,6 +91,9 @@ export default async function handler(req,res){
  if(!Array.isArray(body.addresses)||body.addresses.length>20||body.addresses.some(a=>typeof a!=='string'||!/^0x[a-f0-9]{40}$/i.test(a)||!allowed.has(a.toLowerCase())))throw fail('Choose up to 20 member wallets');
  return send(200,{names:await memberNames([...new Set(body.addresses.map(a=>a.toLowerCase()))])});
  }
+ if(route.startsWith('safe/'))return await withSafeRegistry(registeredSafes(state.document),async()=>{
+ if(route==='safe/inspect'&&req.method==='POST')return send(200,await inspectProjectSafe(body));
+ if(route==='safe/create'&&req.method==='POST'){if(!access.write&&!access.manage)throw fail('Preparation access required',403);return send(200,await prepareProjectSafe(body));}
  if(route==='safe/dashboard'&&req.method==='GET'){
  const q=new URL(req.url,origin()).searchParams;const offset=Number(q.get('offset')||0);if(!Number.isSafeInteger(offset)||offset<0||offset>10000)throw fail('Invalid page');return send(200,await safeDashboard(String(q.get('safe')).toLowerCase(),q.get('view')==='history'?'history':'pending',offset));
  }
@@ -104,6 +107,8 @@ export default async function handler(req,res){
  await sql`INSERT INTO tld_safe_activity(actor,action,safe,reference) VALUES(${session.principal},${route},${body.safe},${result.safeTxHash||body.delegate||null})`;
  return send(200,result);
  }
+ return send(404,{error:'Unknown Safe operation'});
+ });
  if(route==='capital/prepare'&&req.method==='POST')return send(200,await prepareCapital(session.principal));
  if(route==='capital/submit'&&req.method==='POST')return send(200,await submitCapital(body,session.principal));
  if(route==='controller'&&req.method==='GET'){
@@ -122,7 +127,7 @@ export default async function handler(req,res){
  if(route==='controller/activate'&&req.method==='POST')return send(200,await activateController(sql,body.id,body.transactionHash));
  if(route==='workspace'&&req.method==='GET'){
  const audit=await sql`SELECT actor,action,revision,created_at FROM tld_audit ORDER BY revision DESC LIMIT 100`;
- return send(200,{...state,principal:session.principal,access,memberships:member,sources:displaySources(sources),audit,safes:SAFES,controller:{name:'bittrees.eth',address:ROOT}});
+ return send(200,{...state,principal:session.principal,access,memberships:member,sources:displaySources(sources),audit,safes:registeredSafes(state.document),controller:{name:'bittrees.eth',address:ROOT}});
  }
  if(route==='action'&&req.method==='POST'){
  if(body.action?.type!=='entry.create')throw fail('Role changes require a controller transaction. Prepare an approval in Controller policies.',403);

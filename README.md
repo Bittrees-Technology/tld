@@ -88,3 +88,12 @@ Validation: `npm test`, `npm run build`, and `node scripts/contributor-deploymen
 TLD uses the canonical Bittrees wallet-only login card, with its branch favicon beside the product title. `shared/sso` comes from Roles; `lib/shared-sign-in.mjs` adapts shared identity to the existing native session. Register `tld` at the exact `APP_ORIGIN` in the Roles broker before enabling the three `BITTREES_SSO_*` server variables.
 
 A handoff requires current TLD access and reuses no plaintext credential or wallet signature. Every protected API still checks current membership and Roles authority. Root-controller sign-in remains a separate native Safe proof and cannot be established or published by shared sign-in. Contract-wallet options remain below the common card. Native session lifetime is capped at eight hours and the original shared proof expiry; the original authentication timestamp is retained, so an old shared login cannot satisfy the five-minute freshness requirement for issuing an MCP credential. Local sign-out deletes the native session and suppresses automatic resumption. Controller transactions, Safe thresholds and wallet execution approvals are unchanged.
+
+
+### Project Safe management
+
+The Safes dashboard offers general project account management. Existing Safes are inspected on Ethereum and registered through a `safe.register` controller action; the registration takes effect only after the exact root Safe approval executes and finalizes. Registrations are stored in the existing workspace document, included in its governance digest, and loaded per request. They do not grant TLD membership or change Safe ownership. Root/Gov/Capital/Research membership remains the login boundary.
+
+New Safe preparation requires an explicit project identifier, name, owners, and threshold. The SDK prepares a standard Safe 1.4.1 factory deployment as a zero-value CALL from the root Safe. Preparation never signs, deploys, assigns ENS, or registers the address automatically. After deployment executes, verify and register the resulting address separately. The browser keeps recent predicted addresses for the current session.
+
+Pending transactions expose a Reject action. It builds a Safe rejection transaction at the exact original nonce, requires normal threshold signatures and execution, and competes with all other proposals at that nonce. It cannot undo an executed transaction. Contributor-specific deployment packages remain historical reference/test artifacts only; the app no longer exposes or accepts that special preparation action.
