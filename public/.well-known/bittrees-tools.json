@@ -1,0 +1,27 @@
+{
+  "schema": "bittrees.app-tools.v1",
+  "version": 1,
+  "projectId": "tld",
+  "canonicalDiscovery": "https://mcp.bittrees.org/mcp",
+  "connections": [
+    {
+      "projectId": "tld",
+      "transport": "mcp",
+      "endpoint": "https://tld.bittrees.org/api/mcp",
+      "verification": "source-inspected",
+      "source": "https://github.com/Bittrees-Technology/tld/blob/4715905e235021f53815bbdbbaff44f29f87d320/lib/mcp-server.mjs",
+      "operations": {
+        "read": [
+          "controller_state",
+          "controller_proposals"
+        ],
+        "prepare": [
+          "controller_validate_policy",
+          "controller_validate_proposal",
+          "controller_prepare_policy"
+        ]
+      },
+      "boundary": "Requires fresh owner-issued credential and current TLD access. Prepare additionally requires write/manage access. Unsigned preparation only; never signs, submits or executes Safe transactions. Inspect proposals before retrying an uncertain preparation."
+    }
+  ]
+}
