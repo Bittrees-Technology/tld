@@ -35,6 +35,7 @@ try {
         audit: [],
         safes: [{ address: ROOT, name: "bittrees.eth" }],
       };
+    else if (url.pathname === "/api/sso/status") data={configured:true,action:null};
     else if (url.pathname === "/api/safe/dashboard")
       return route.fulfill({
         status: 503,
@@ -72,13 +73,13 @@ try {
       });
     const path = resolve(
       root,
-      url.pathname.startsWith("/assets/") ? "." + url.pathname : "index.html",
+      (url.pathname.startsWith("/assets/")||url.pathname==="/favicon.svg") ? "." + url.pathname : "index.html",
     );
     assert.ok(path.startsWith(root + "/"));
     return route.fulfill({
       status: 200,
       contentType:
-        { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" }[
+        { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg":"image/svg+xml" }[
           extname(path)
         ] || "application/octet-stream",
       body: await readFile(path),
