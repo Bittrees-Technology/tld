@@ -42,3 +42,11 @@ test('directory includes all projects and subDAOs without assigning unregistered
  assert.equal(registered.find(r=>r.id==='workflow').safe.address,owner);
  assert.equal(registered.length,27);
 });
+
+test('project ENS verification supports external names without broadening Bittrees authority resolution',async()=>{
+ const {readEns}=await import('../lib/live.mjs');
+ const client={getChainId:async()=>1,getBlock:async()=>({number:1n,hash:'0x123',timestamp:BigInt(Math.floor(Date.now()/1000))}),readContract:async()=> '0x'+'0'.repeat(40)};
+ await assert.rejects(readEns('cryptodirectory.eth',{client}),/Bittrees domain required/);
+ const result=await readEns('cryptodirectory.eth',{client,allowExternal:true});
+ assert.equal(result.name,'cryptodirectory.eth');assert.equal(result.resolution.address,null);
+});
