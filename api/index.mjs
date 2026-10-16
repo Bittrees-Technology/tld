@@ -1,3 +1,4 @@
+import {proposalLifecycle,assertProposalCurrent,assertControllerTransactionCurrent} from '../lib/controller.mjs';
 import {withSafeNetwork,safeNetwork} from '../lib/safe-network.mjs';
 import {tldSso} from '../lib/shared-sign-in.mjs';
 import {nodeRequest,nodeResponse,suppressSso} from '../shared/sso/client.mjs';
@@ -100,10 +101,11 @@ export default async function handler(req,res){
  }
  if(route==='safe/receipt'&&req.method==='POST'){const result=await executionReceipt(body);if(result.status!=='pending')invalidateSafeObservations();return send(200,result);}
  if(route==='safe/detail'&&req.method==='POST')return send(200,await transactionDetail(String(body.safe).toLowerCase(),body.hash));
- if(route==='safe/describe'&&req.method==='POST')return send(200,await describeTransaction(body.safe,body.transaction));
+ if(route==='safe/describe'&&req.method==='POST'){const tx=await describeTransaction(body.safe,body.transaction);if(safeNetwork().id===1&&body.safe?.toLowerCase()===ROOT)await assertControllerTransactionCurrent(sql,tx.safeTxHash);return send(200,tx);}
  if(route==='safe/prepare'&&req.method==='POST')return send(200,await prepareTransaction(body));
  if(route==='safe/delegate-prepare'&&req.method==='POST')return send(200,delegateTypedData(body.delegate));
  if(['safe/propose','safe/confirm','safe/execute','safe/delegate'].includes(route)&&req.method==='POST'){
+ if(safeNetwork().id===1&&body.safe?.toLowerCase()===ROOT&&route!=='safe/delegate'){const hash=route==='safe/propose'?(await describeTransaction(body.safe,body.transaction)).safeTxHash:body.hash;await assertControllerTransactionCurrent(sql,hash);}
  const fn={'safe/propose':publishTransaction,'safe/confirm':confirmTransaction,'safe/execute':executionTransaction,'safe/delegate':delegateAction}[route];const sender=session.principal===ROOT?String(body.sender||'').toLowerCase():session.principal;if(!/^0x[a-f0-9]{40}$/.test(sender))throw fail('Connected signing wallet required');const result=await fn(body,sender);if(route!=='safe/execute')invalidateSafeObservations();
  await sql`INSERT INTO tld_safe_activity(actor,action,safe,reference) VALUES(${session.principal},${route+':chain:'+safeNetwork().id},${body.safe},${result.safeTxHash||body.delegate||null})`;
  return send(200,result);
@@ -114,7 +116,13 @@ export default async function handler(req,res){
  if(route==='capital/submit'&&req.method==='POST')return send(200,await submitCapital(body,session.principal));
  if(route==='controller'&&req.method==='GET'){
  const proposals=await sql`SELECT id,actor,payload,message,digest,safe_tx_hash,transaction_data,status,proof,created_at FROM tld_proposals ORDER BY created_at DESC LIMIT 50`;
- return send(200,{current:await authorityState(sql),template:await defaultPolicy(sql),administrationBoundaries,proposals});
+ const current=await authorityState(sql);return send(200,{current,template:await defaultPolicy(sql),administrationBoundaries,proposals:proposals.map(p=>({...p,...proposalLifecycle(p,{head:current,workspace:state})}))});
+ }
+ if(route==='controller/review'&&req.method==='POST'){
+ const [proposal]=await sql`SELECT * FROM tld_proposals WHERE id=${body.id}`;
+ if(!proposal)throw fail('Proposal not found',404);await assertProposalCurrent(sql,proposal);
+ const tx=body.mode==='submitted'?await transactionDetail(ROOT,proposal.safe_tx_hash):await describeTransaction(ROOT,proposal.transaction_data);
+ return send(200,{...tx,kind:'policy',message:proposal.message});
  }
  if(route==='controller/workflow-template'&&req.method==='GET'){
  if(!access.write&&!access.manage)throw fail('Controller preparation access required',403);
