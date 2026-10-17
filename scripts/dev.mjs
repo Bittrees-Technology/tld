@@ -10,7 +10,7 @@ createServer(async (req, res) => {
     let raw = "";
     for await (const chunk of req) {
       raw += chunk;
-      if (raw.length > 16000) {
+      if (Buffer.byteLength(raw) > 96000) {
         res.writeHead(413).end();
         return;
       }
