@@ -12,7 +12,7 @@ import {prepareCapital,submitCapital} from '../lib/capital-actions.mjs';
 import {verifyWalletMessage} from '../lib/signatures.mjs';
 import {generateTypedData} from '@safe-global/protocol-kit';
 import {hashMessage} from 'viem';
-import {registeredSafes,withSafeRegistry,inspectProjectSafe,prepareProjectSafe,SAFES,describeTransaction,safeDashboard,prepareTransaction,publishTransaction,transactionDetail,confirmTransaction,executionTransaction,executionReceipt,delegateTypedData,delegateAction,protocol} from '../lib/safes.mjs';
+import {safeEnsStatus,registeredSafes,withSafeRegistry,inspectProjectSafe,prepareProjectSafe,SAFES,describeTransaction,safeDashboard,prepareTransaction,publishTransaction,transactionDetail,confirmTransaction,executionTransaction,executionReceipt,delegateTypedData,delegateAction,protocol} from '../lib/safes.mjs';
 import {synchronizeController,accessFor,authorityState,defaultPolicy,validateSharedPolicy,prepareProjectPackage,prepareController,activateController} from '../lib/controller.mjs';
 import {handleRoleFeed} from '../lib/roles-feed.mjs';
 import {neon} from '@neondatabase/serverless';
@@ -94,6 +94,7 @@ export default async function handler(req,res){
  return send(200,{names:await memberNames([...new Set(body.addresses.map(a=>a.toLowerCase()))])});
  }
  if(route.startsWith('safe/'))return await withSafeNetwork(req.method==='GET'?(new URL(req.url,origin()).searchParams.get('chainId')||1):(body.chainId??1),()=>withSafeRegistry(registeredSafes(state.document),async()=>{
+ if(route==='safe/ens'&&req.method==='GET')return send(200,await safeEnsStatus(new URL(req.url,origin()).searchParams.get('safe')));
  if(route==='safe/inspect'&&req.method==='POST')return send(200,await inspectProjectSafe(body));
  if(route==='safe/create'&&req.method==='POST'){if(!access.write&&!access.manage)throw fail('Preparation access required',403);return send(200,await prepareProjectSafe(body));}
  if(route==='safe/dashboard'&&req.method==='GET'){

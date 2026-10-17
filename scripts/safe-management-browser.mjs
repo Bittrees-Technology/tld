@@ -10,6 +10,7 @@ try{
   if(url.pathname==='/api/workspace')data={principal:actor,revision:0,document:initial(),access:{read:true,write:true,manage:false},sources:[],memberships:[],audit:[],safes:[{address:ROOT,name:'bittrees.eth'},...(includeBase?[{address:ROOT,name:'Base Wallet',project:'wallet',projectSafe:true,chainId:8453}]:[])]};
   else if(url.pathname==='/api/sso/profile')data={status:'not-shared',fields:null};
   else if(url.pathname==='/api/sso/status')data={configured:true,action:null};
+  else if(url.pathname==='/api/safe/ens')data={status:'matching',name:'bittrees.eth',resolvedAddress:ROOT};
   else if(url.pathname==='/api/safe/dashboard'){dashboardReads.push(Number(url.searchParams.get('chainId')));data={state:{chainId:Number(url.searchParams.get('chainId')),address:ROOT,owners:[actor],threshold:1,nonce:7,proposers:{status:'complete',delegates:[]}},balance:url.searchParams.get('chainId')==='8453'?'2':'0',modules:[],list:{ok:true,results:[{safeTxHash:hash,nonce:7,to:ROOT,value:'0',confirmations:[],isExecuted:false}],count:1,next:null}};}
   else if(url.pathname==='/api/safe/prepare'){const body=req.postDataJSON();if(body.kind==='batch'){assert.equal(body.chainId,1);assert.equal(body.safe,ROOT);assert.equal(body.nonce,7);assert.equal(body.calls.length,2);calls.push('batch');data={...prepared,kind:'batch',calls:body.calls,simulation:{passed:true,readOnly:true}};}else{assert.deepEqual(body,{chainId:1,safe:ROOT,kind:'reject',hash,nonce:7});calls.push('reject');data={...prepared,kind:'reject'};}}
   else if(url.pathname==='/api/safe/inspect'){const body=req.postDataJSON();assert.equal(body.address,projectAddress);calls.push('inspect');data={config:body,owners:[actor],threshold:1,version:'1.4.1'};}
@@ -21,6 +22,9 @@ try{
  });
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(origin);
  await expect(page.getByRole('button',{name:'Prepare contributor deployment',exact:true})).toHaveCount(0);
+ await page.getByRole('button',{name:'Check ENS',exact:true}).first().click();
+ await expect(page.getByText('Verified: resolves to this Safe',{exact:true}).first()).toBeVisible();
+ await expect(page.getByRole('row').filter({has:page.getByText('Operations',{exact:true})})).toContainText('Not registered');
  await page.getByRole('button',{name:'Combine transactions',exact:true}).click();
  const batchCalls=[{name:'First reviewed call',to:ROOT,value:'0',data:'0x1234'},{name:'Second reviewed call',to:projectAddress,value:'0',data:'0xabcd'}];
  await page.getByLabel('Load reviewed calls').setInputFiles({name:'calls.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(batchCalls))});
