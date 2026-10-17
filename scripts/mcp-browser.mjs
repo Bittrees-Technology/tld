@@ -35,6 +35,7 @@ try {
         audit: [],
         safes: [{ address: ROOT, name: "bittrees.eth" }],
       };
+  else if(url.pathname==='/api/safe/project-status')data={items:req.postDataJSON().projects.map(project=>({project,ens:project==='nftfactory'?'nftfactory.eth':project+'.bittrees.eth',status:project==='nftfactory'?'safe-found':'no-address',address:project==='nftfactory'?'0x'+'3'.repeat(40):null,checkedAt:new Date().toISOString()}))};
     else if (url.pathname === "/api/sso/profile") data={status:"not-shared",fields:null};
     else if (url.pathname === "/api/sso/status") data={configured:true,action:null};
     else if (url.pathname === "/api/safe/dashboard")

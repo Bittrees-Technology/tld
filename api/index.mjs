@@ -1,3 +1,5 @@
+import {observeProject} from '../lib/project-observations.mjs';
+import {projectSafeDirectory} from '../lib/project-directory.mjs';
 import {proposalLifecycle,assertProposalCurrent,assertControllerTransactionCurrent} from '../lib/controller.mjs';
 import {withSafeNetwork,safeNetwork} from '../lib/safe-network.mjs';
 import {tldSso} from '../lib/shared-sign-in.mjs';
@@ -94,6 +96,12 @@ export default async function handler(req,res){
  return send(200,{names:await memberNames([...new Set(body.addresses.map(a=>a.toLowerCase()))])});
  }
  if(route.startsWith('safe/'))return await withSafeNetwork(req.method==='GET'?(new URL(req.url,origin()).searchParams.get('chainId')||1):(body.chainId??1),()=>withSafeRegistry(registeredSafes(state.document),async()=>{
+ if(route==='safe/project-status'&&req.method==='POST'){
+ if(!Array.isArray(body.projects)||body.projects.length<1||body.projects.length>3||body.projects.some(id=>typeof id!=='string'))throw fail('Choose up to three projects');
+ const rows=projectSafeDirectory(registeredSafes(state.document),safeNetwork().id,state.document.projectDirectory||[]);
+ const selected=body.projects.map(id=>rows.find(p=>p.id===id));if(selected.some(p=>!p))throw fail('Unknown project');
+ return send(200,{items:await Promise.all(selected.map(async p=>({project:p.id,ens:p.ens,...await observeProject(p,safeNetwork().id)})))});
+ }
  if(route==='safe/inspect'&&req.method==='POST')return send(200,await inspectProjectSafe(body));
  if(route==='safe/create'&&req.method==='POST'){if(!access.write&&!access.manage)throw fail('Preparation access required',403);return send(200,await prepareProjectSafe(body));}
  if(route==='safe/dashboard'&&req.method==='GET'){

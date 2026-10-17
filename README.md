@@ -105,3 +105,11 @@ TLD supports Ethereum (1), Base (8453), Robinhood (4663), Ethereum Sepolia (1115
 Each project/subDAO has separate registration status per chain. Legacy registrations without a chain ID mean Ethereum; they are not rewritten or copied to other networks. Registration uniqueness, transaction caches, signatures, receipts, service queries, and activity labels are network-specific. All ENS address checks and TLD authentication/controller approvals remain Ethereum-based. Additional-network signers do not gain TLD access merely by being registered.
 
 Optional server RPC overrides: `ETH_RPC_URL`, `BASE_RPC_URL`, `ROBINHOOD_RPC_URL`, `SEPOLIA_RPC_URL`, `BASE_SEPOLIA_RPC_URL`, and `ROBINHOOD_TESTNET_RPC_URL`. Public defaults are in `lib/networks.mjs`; server override URLs never enter browser bundles. Wallet network addition uses public URLs. `SAFE_TRANSACTION_API_KEY` is used server-side for all six Safe service endpoints. Testnets are explicitly labelled in the network selector.
+
+### Project identity and ENS observations
+
+The directory separates project identity (label, website, ENS name), approved per-chain Safe assignments, and on-chain observations. TLD's project ENS is `tld.bittrees.eth`; its root approval authority remains `bittrees.eth`. Website and ENS edits change the directory, not ENS records. Root, Gov, Capital and Research pinned accounts cannot be replaced through the generic assignment editor.
+
+Visible directory checks run in batches of three, inspect Ethereum ENS address records and the resolved contract on the selected network, and cache results for five minutes. Discovery does not enroll a Safe or grant membership. Missing address records, unavailable checks, mismatched assignments and detected-but-unregistered Safes have distinct labels. Proposer service calls are omitted for discovery and registration inspection.
+
+`project.update` changes shared display metadata through controller approval; `safe.update` verifies the deployed Safe and optional ENS binding during preparation and activation, and binds the prior registered address to prevent stale replacements. Both participate in the governance digest. Search and view filters are display-only.
