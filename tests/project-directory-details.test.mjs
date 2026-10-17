@@ -11,6 +11,7 @@ test('project identity is distinct from its Safe and root authority',()=>{
  assert.equal(rows.find(p=>p.id==='tld').ens,'tld.bittrees.eth');assert.equal(rows.find(p=>p.id==='tld').safe.address,ROOT);
  assert.equal(rows.find(p=>p.id==='bittrees-org').safe.address,ROOT);
  assert.equal(rows.find(p=>p.id==='nftfactory').ens,'nftfactory.eth');assert.equal(rows.find(p=>p.id==='nftfactory').website,'https://nftfactory.org');
+ assert.equal(projectSafeDirectory([{project:'nftfactory',ens:'nftfactory.bittrees.eth',address,chainId:1}]).find(p=>p.id==='nftfactory').ens,'nftfactory.eth');
  for(const id of ['id-agent-control-center','chat','news','roles','tcp'])assert.ok(rows.find(p=>p.id===id).ens);
 });
 test('shared directory edits require controller approval and preserve Safe authority',()=>{
