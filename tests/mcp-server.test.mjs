@@ -46,6 +46,7 @@ test("MCP advertises only bounded tools and cannot sign, publish, execute or act
         "controller_proposals",
         "controller_validate_policy",
         "controller_prepare_policy",
+        "controller_prepare_project_package",
         "controller_validate_proposal",
       ].sort(),
     );
@@ -139,4 +140,17 @@ test("Policy validation checks current revision, schema and expiry without writi
     { signature: "anything" },
   ])
     await assert.rejects(() => validateSharedPolicy(sql, { ...p, ...bad }));
+});
+
+test('project package preparation has the same scope and current access gates and cannot execute',async()=>{
+ let called=0;
+ const deps={prepareProject:async(_sql,input,actor)=>{called++;assert.equal(actor,identity.principal);assert.equal(input.project,'autonote');return {id:'draft'};}};
+ for(const allowed of [false,true]){
+  const {client,close}=await connected(allowed?identity:{...identity,scopes:['controller:read']},deps);
+  try{const response=await client.callTool({name:'controller_prepare_project_package',arguments:{project:'autonote',label:'AutoNote',ens:'autonote.bittrees.eth',createSafe:true}});
+   if(!allowed)assert.equal(response.isError,true);
+   else{const data=JSON.parse(response.content[0].text);assert.equal(data.signed,false);assert.equal(data.submitted,false);assert.equal(data.activated,false);}
+  }finally{await close();}
+ }
+ assert.equal(called,1);
 });
