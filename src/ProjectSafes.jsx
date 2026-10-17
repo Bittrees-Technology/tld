@@ -1,3 +1,4 @@
+import ProjectPackage from './ProjectPackage';
 import {networkFor,safeUrl} from '../lib/networks.mjs';
 import React,{useState,useEffect,useRef} from 'react';
 import {projectSafeDirectory} from '../lib/project-directory.mjs';
@@ -25,6 +26,7 @@ export default function ProjectSafes({api,safes,canPrepare,onReview,chainId=1}){
   }catch(e){setError(e.message)}finally{setBusy(false)}
  }
  return <section className="project-safes">
+ {canPrepare&&chainId===1&&<ProjectPackage api={api} onReview={onReview}/>}
  <section className="panel roster"><h2>Projects &amp; subDAOs</h2><p>{networkFor(chainId).name} Safe accounts. “Not registered” means TLD has no account recorded for that project.</p>
  <div className="table-wrap"><table><thead><tr><th>Project</th><th>Type</th><th>Safe status</th><th>Account</th><th>Actions</th></tr></thead><tbody>{rows.map(p=><tr key={p.id}><td><strong>{p.label}</strong>{p.kind==='SubDAO'&&<div className="help">Governance subDAO</div>}</td><td>{p.kind}</td><td>{p.safe?(p.shared?'Root controller':'Registered'):'Not registered'}</td><td>{p.safe?<><div>{p.safe.name}</div><a className="address" href={safeUrl(p.safe.address,chainId)} target="_blank" rel="noreferrer">{p.safe.address.slice(0,8)}…{p.safe.address.slice(-6)}</a></>:'—'}</td><td>{(!p.safe||p.shared)&&canPrepare?<div className="project-safe-actions"><button className="secondary" onClick={()=>choose(p,'existing')}>Register existing Safe</button><button className="secondary" onClick={()=>choose(p,'new')}>Prepare new Safe</button></div>:p.safe?'Account available':'Preparation access required'}</td></tr>)}</tbody></table></div>
  {canPrepare&&<button className="secondary" onClick={()=>choose(null,'existing')}>Add another project</button>}
