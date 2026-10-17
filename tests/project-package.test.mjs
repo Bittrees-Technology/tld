@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import {decodeFunctionData,zeroAddress} from 'viem';
 import {ensCalls,packageAbi,simulationResult,simulatePackage,verifyPackageState} from '../lib/project-package.mjs';
-import {activatePackage,proposalLifecycle,governanceDigest} from '../lib/controller.mjs';
+import {activatePackage,proposalLifecycle,governanceDigest,packageGovernanceDigest} from '../lib/controller.mjs';
 import {initial,ROOT} from '../lib/policy.mjs';
 import {canonical} from '../shared/signed-action.mjs';
 const address='0x1111111111111111111111111111111111111111',resolver='0x2222222222222222222222222222222222222222';
@@ -56,4 +56,14 @@ for(const withPolicy of [false,true])test('atomic package activation '+(withPoli
  assert.equal((await sql`SELECT revision FROM roles_authority_head`)[0].revision,withPolicy?1:0);
  assert.equal((await sql`SELECT status FROM tld_proposals`)[0].status,'activated');
  }finally{await pg.close();}
+});
+
+test('unrelated registrations do not invalidate new packages; authority changes and target collisions still do',()=>{
+ const {state,payload}=fixturePayload();payload.governanceScope='project-registration';payload.governanceDigest=packageGovernanceDigest(state);
+ const p={status:'prepared',payload},context={head:{revision:0,digest:null},workspace:{document:{...state,projectSafes:[{project:'crm',address:resolver,chainId:1}]}}};
+ assert.equal(proposalLifecycle(p,context).actionable,true);
+ assert.equal(proposalLifecycle(p,{...context,workspace:{document:{...context.workspace.document,blocks:[{principal:address}]}}}).actionable,false);
+ assert.equal(proposalLifecycle(p,{...context,workspace:{document:{...state,projectSafes:[{project:'autonote',address,chainId:1}]}}}).actionable,false);
+ const legacy={status:'prepared',payload:{...payload,governanceScope:undefined,governanceDigest:governanceDigest(state)}};
+ assert.equal(proposalLifecycle(legacy,context).actionable,false);
 });
