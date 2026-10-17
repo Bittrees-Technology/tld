@@ -31,16 +31,16 @@ test('rejection is bound to the original pending nonce and retired deployments c
 test('directory includes all projects and subDAOs without assigning unregistered accounts',async()=>{
  const {projectSafeDirectory}=await import('../lib/project-directory.mjs');
  const rows=projectSafeDirectory(registeredSafes({}));
- assert.equal(rows.length,27);
- assert.equal(new Set(rows.map(r=>r.id)).size,27);
+ assert.equal(rows.length,28);
+ assert.equal(new Set(rows.map(r=>r.id)).size,28);
  assert.deepEqual(rows.filter(r=>r.kind==='SubDAO').map(r=>r.id),['technology','business','community']);
- assert.equal(rows.filter(r=>!r.safe).length,22);
+ assert.equal(rows.filter(r=>!r.safe).length,23);
  assert.equal(rows.find(r=>r.id==='tld').shared,true);
  assert.equal(rows.find(r=>r.id==='gov').safe.name,'gov.bittrees.eth');
  const registered=projectSafeDirectory(registeredSafes({projectSafes:[{project:'technology',label:'Technology',address,ens:null},{project:'workflows',label:'Workflows',address:owner,ens:null}]}));
  assert.equal(registered.find(r=>r.id==='technology').safe.address,address);
  assert.equal(registered.find(r=>r.id==='workflow').safe.address,owner);
- assert.equal(registered.length,27);
+ assert.equal(registered.length,28);
 });
 
 test('project ENS verification supports external names without broadening Bittrees authority resolution',async()=>{
@@ -49,4 +49,29 @@ test('project ENS verification supports external names without broadening Bittre
  await assert.rejects(readEns('cryptodirectory.eth',{client}),/Bittrees domain required/);
  const result=await readEns('cryptodirectory.eth',{client,allowExternal:true});
  assert.equal(result.name,'cryptodirectory.eth');assert.equal(result.resolution.address,null);
+});
+
+import {inspectRegistrationAction} from '../lib/controller.mjs';
+import {safeEnsStatus} from '../lib/safes.mjs';
+test('batch imports are root-only, atomic and preserve all existing permissions',async()=>{
+ const state=initial(),safes=[{project:'community',label:'Community',address,ens:null},{project:'operations',label:'Operations',address:owner,ens:null}];
+ const batch={type:'safe.register-batch',safes};
+ assert.throws(()=>apply(state,batch,owner,{manage:true},'id'),/controller/);
+ const next=apply(state,batch,ROOT,decide(state,ROOT),'id');
+ assert.equal(next.projectSafes.length,2);
+ for(const key of ['roles','grants','permissions','blocks'])assert.deepEqual(next[key],state[key]);
+ assert.throws(()=>apply(state,{...batch,safes:[safes[0],safes[0]]},ROOT,decide(state,ROOT),'id'),/already registered/);
+ assert.equal(state.projectSafes?.length||0,0);
+ let checks=0;await inspectRegistrationAction(batch,async()=>{checks++});assert.equal(checks,2);
+ await assert.rejects(inspectRegistrationAction(batch,async config=>{if(config.project==='operations')throw Error('ENS changed')}),/ENS changed/);
+});
+test('ENS diagnostics distinguish verified matches, missing names, mismatches and failed reads',async()=>{
+ await withSafeRegistry([{address,projectSafe:true,ens:'wallet.bittrees.eth'}],async()=>{
+  const read=async()=>({status:'observed',resolution:{address,status:'resolved'}});
+  assert.equal((await safeEnsStatus(address,{read})).status,'matching');
+  assert.equal((await safeEnsStatus(address,{read:async()=>({status:'observed',resolution:{address:owner}})})).status,'mismatch');
+  assert.equal((await safeEnsStatus(address,{read:async()=>{throw Error('RPC')}})).status,'unavailable');
+  await assert.rejects(safeEnsStatus(owner,{read}),/registered/);
+ });
+ await withSafeRegistry([{address,projectSafe:true,ens:null}],async()=>assert.equal((await safeEnsStatus(address)).status,'not-configured'));
 });
