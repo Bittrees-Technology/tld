@@ -40,6 +40,7 @@ try {
         audit: [],
         safes: [{ address: ROOT, name: "bittrees.eth" }],
       };
+  else if(url.pathname==='/api/safe/project-status')data={items:req.postDataJSON().projects.map(project=>({project,ens:project==='nftfactory'?'nftfactory.eth':project+'.bittrees.eth',status:project==='nftfactory'?'safe-found':'no-address',address:project==='nftfactory'?'0x'+'3'.repeat(40):null,checkedAt:new Date().toISOString()}))};
     else if(url.pathname==='/api/controller')data={current:{document:current,revision:1},template,proposals:[{id:'stale',payload:{kind:'shared-policy',document:{revision:0}},created_at:new Date().toISOString(),status:'superseded',statusReason:'The shared policy has advanced.',message:'Historical approval',safe_tx_hash:'0x123'},{id:'expired',payload:{kind:'shared-policy',document:{revision:2}},created_at:new Date().toISOString(),status:'expired',statusReason:'This policy has expired.',message:'Expired approval',safe_tx_hash:'0x456'}],administrationBoundaries};
     else if(url.pathname==='/api/controller/validate'){const document=req.postDataJSON().document;await new Promise(resolve=>setTimeout(resolve,150));data={impact:policyImpact(current,document),document};}
     else if (url.pathname === "/api/sso/profile") data={status:"not-shared",fields:null};
