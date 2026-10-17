@@ -35,5 +35,6 @@ test('automatic discovery separates missing ENS, mismatched Safe, unavailable da
  const resolve=async()=>({checkedAt:'now',registryOwner:ROOT,resolution:{address}}),inspect=async(a,options)=>{inspected++;assert.equal(options.includeProposers,false);return {status:'observed',version:'1.4.1',nonce:'0',owners:[ROOT],threshold:1,checkedAt:'now'}};
  const result=await observeProject(project,8453,{resolve,inspect,cache});assert.equal(result.status,'safe-found');assert.equal(result.matchesAssignment,false);assert.equal(project.safe.address,replacement);
  const missing=await observeProject(project,1,{resolve:async()=>({resolution:{address:null}}),inspect,cache});assert.equal(missing.status,'no-address');assert.equal(inspected,1);
+ assert.equal((await observeProject(project,1,{resolve:async()=>({status:'observed',resolution:{status:'unavailable',address:null}}),inspect,cache})).status,'unavailable');
  assert.equal((await observeProject(project,1,{resolve:async()=>{throw Error('offline')},inspect,cache})).status,'unavailable');
 });

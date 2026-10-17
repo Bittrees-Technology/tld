@@ -1,4 +1,5 @@
 import {startVisiblePolling} from '../lib/visible-polling.mjs';
+import ProjectPackage from './ProjectPackage';
 import {networkFor,safeUrl} from '../lib/networks.mjs';
 import React,{useState,useEffect,useRef} from 'react';
 import {projectSafeDirectory} from '../lib/project-directory.mjs';
@@ -7,7 +8,7 @@ export default function ProjectSafes({api,safes,canPrepare,onReview,chainId=1,di
  const [selected,setSelected]=useState(null);
  const rows=projectSafeDirectory(safes,chainId,directoryOverrides);
  const [observations,setObservations]=useState({}),[checking,setChecking]=useState(false),[lookupError,setLookupError]=useState(''),[filter,setFilter]=useState('all'),[search,setSearch]=useState('');
- const lastCheck=useRef(0),lastDirectory=useRef(''),directoryKey=JSON.stringify(rows.map(p=>[p.id,p.ens,p.safe?.address]));
+ const lastCheck=useRef(0),lastDirectory=useRef(''),directoryKey=JSON.stringify([chainId,rows.map(p=>[p.id,p.ens,p.safe?.address])]);
  useEffect(()=>{
   if(!active)return;let cancelled=false;if(lastDirectory.current!==directoryKey){lastCheck.current=0;lastDirectory.current=directoryKey;setObservations({})}
   const stop=startVisiblePolling(async()=>{
@@ -41,6 +42,7 @@ export default function ProjectSafes({api,safes,canPrepare,onReview,chainId=1,di
   }catch(e){setError(e.message)}finally{setBusy(false)}
  }
  return <section className="project-safes">
+ {canPrepare&&chainId===1&&<ProjectPackage api={api} onReview={onReview}/>}
  <section className="panel roster"><h2>Projects &amp; subDAOs</h2><p>{networkFor(chainId).name} Safe accounts. “Not registered” means TLD has no account recorded for that project.</p>
  <p className="help">Registration authority: bittrees.eth on Ethereum. Safe transactions require each account’s signers. ENS checks read Ethereum address records and inspect the resolved address on {networkFor(chainId).name}; results are cached for five minutes and never assign authority automatically.</p>
  <div className="project-safe-actions"><label>Find a project<input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Name or ENS"/></label><label>View<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All projects</option><option value="registered">Assigned Safes</option><option value="missing">Needs registration</option></select></label><span className="help">{checking?'Checking ENS in the background…':'ENS checks update automatically'}</span></div>

@@ -18,7 +18,8 @@
         "prepare": [
           "controller_validate_policy",
           "controller_validate_proposal",
-          "controller_prepare_policy"
+          "controller_prepare_policy",
+          "controller_prepare_project_package"
         ]
       },
       "boundary": "Requires fresh owner-issued credential and current TLD access. Prepare additionally requires write/manage access. Unsigned preparation only; never signs, submits or executes Safe transactions. Inspect proposals before retrying an uncertain preparation."

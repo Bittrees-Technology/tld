@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "status": "active",
+  "chainId": 1,
+  "address": "0x08BFBbB5eA8e8a2CE10011dF30f4FC880Cd931FC",
+  "runtimeCodeHash": "0xbe0e62570c5f9e16864e688ca27714a81913ca90af89dd19781855dd3e855c08",
+  "implementation": "0x7CA1980cFCBfdc25A6C61d077A5688061C14b8F8",
+  "implementationCodeHash": "0xd58b6b9dd19ee5e8df2b2aa25d40c693ad773d688ed9ea7f1b1a0831e57be4a3",
+  "proxyAdmin": "0x6C063ACe5F01450a22A484DfE1D4257c9daC5F7A",
+  "proxyAdminCodeHash": "0x9b930941693d093072d45b132e81e1e5e6fd1abc2915543d233a48a5bc2df463",
+  "deploymentBlock": 26209748,
+  "transactionHash": "0x4c40349eefd1ddcceb49c42384e9e46683e4e6192ba4b332d78dd703349d67aa",
+  "enabledProjects": [
+    "gov"
+  ],
+  "upgradeTransactionHash": "0x48bb99ee9ab6f30481ca82b23c8bf05caf9ecff7e40f0ad4889b6a4fa731341c",
+  "upgradeBlock": "26214463"
+}

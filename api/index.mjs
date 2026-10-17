@@ -14,8 +14,8 @@ import {prepareCapital,submitCapital} from '../lib/capital-actions.mjs';
 import {verifyWalletMessage} from '../lib/signatures.mjs';
 import {generateTypedData} from '@safe-global/protocol-kit';
 import {hashMessage} from 'viem';
-import {registeredSafes,withSafeRegistry,inspectProjectSafe,prepareProjectSafe,SAFES,describeTransaction,safeDashboard,prepareTransaction,publishTransaction,transactionDetail,confirmTransaction,executionTransaction,executionReceipt,delegateTypedData,delegateAction,protocol} from '../lib/safes.mjs';
-import {synchronizeController,accessFor,authorityState,defaultPolicy,validateSharedPolicy,prepareController,activateController} from '../lib/controller.mjs';
+import {safeEnsStatus,registeredSafes,withSafeRegistry,inspectProjectSafe,prepareProjectSafe,SAFES,describeTransaction,safeDashboard,prepareTransaction,publishTransaction,transactionDetail,confirmTransaction,executionTransaction,executionReceipt,delegateTypedData,delegateAction,protocol} from '../lib/safes.mjs';
+import {synchronizeController,accessFor,authorityState,defaultPolicy,validateSharedPolicy,prepareProjectPackage,prepareController,activateController} from '../lib/controller.mjs';
 import {handleRoleFeed} from '../lib/roles-feed.mjs';
 import {neon} from '@neondatabase/serverless';
 import {randomBytes,createHash,randomUUID,timingSafeEqual} from 'node:crypto';
@@ -102,6 +102,7 @@ export default async function handler(req,res){
  const selected=body.projects.map(id=>rows.find(p=>p.id===id));if(selected.some(p=>!p))throw fail('Unknown project');
  return send(200,{items:await Promise.all(selected.map(async p=>({project:p.id,ens:p.ens,...await observeProject(p,safeNetwork().id)})))});
  }
+ if(route==='safe/ens'&&req.method==='GET')return send(200,await safeEnsStatus(new URL(req.url,origin()).searchParams.get('safe')));
  if(route==='safe/inspect'&&req.method==='POST')return send(200,await inspectProjectSafe(body));
  if(route==='safe/create'&&req.method==='POST'){if(!access.write&&!access.manage)throw fail('Preparation access required',403);return send(200,await prepareProjectSafe(body));}
  if(route==='safe/dashboard'&&req.method==='GET'){
@@ -130,7 +131,7 @@ export default async function handler(req,res){
  const [proposal]=await sql`SELECT * FROM tld_proposals WHERE id=${body.id}`;
  if(!proposal)throw fail('Proposal not found',404);await assertProposalCurrent(sql,proposal);
  const tx=body.mode==='submitted'?await transactionDetail(ROOT,proposal.safe_tx_hash):await describeTransaction(ROOT,proposal.transaction_data);
- return send(200,{...tx,kind:'policy',message:proposal.message});
+ return send(200,{...tx,kind:proposal.payload.kind==='project-package'?'project-package':'policy',message:proposal.message,payload:proposal.payload});
  }
  if(route==='controller/workflow-template'&&req.method==='GET'){
  if(!access.write&&!access.manage)throw fail('Controller preparation access required',403);
@@ -139,6 +140,7 @@ export default async function handler(req,res){
  }
  if(route==='controller/administration-template'&&req.method==='POST'){if(!access.write&&!access.manage)throw fail('Write access required',403);return send(200,{document:administrationTemplate(await defaultPolicy(sql),body),safeApprovalRequired:true});}
  if(route==='controller/validate'&&req.method==='POST')return send(200,await validateSharedPolicy(sql,body.document));
+ if(route==='controller/package'&&req.method==='POST'){if(!access.write&&!access.manage)throw fail('Write access required',403);return send(200,await prepareProjectPackage(sql,body,session.principal,state));}
  if(route==='controller/prepare'&&req.method==='POST'){if(!access.write&&!access.manage)throw fail('Write access required',403);return send(200,await prepareController(sql,body,session.principal,state));}
  if(route==='controller/sync'&&req.method==='POST')return send(200,await synchronizeController(sql));
  if(route==='controller/activate'&&req.method==='POST')return send(200,await activateController(sql,body.id,body.transactionHash));

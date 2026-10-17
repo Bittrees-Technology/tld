@@ -1,3 +1,4 @@
+import {NO_POLICY_EXPIRY} from '../shared/policy-expiry.mjs';
 import { chromium, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { resolve, extname } from "node:path";
@@ -10,7 +11,7 @@ const origin = "https://tld.test",
   root = resolve("dist"),
   token = "tld_mcp_" + "a".repeat(64),
   browser = await chromium.launch();
-const current=buildBootstrapPolicy({revision:0,digest:null});current.grants[0].expiresAt=new Date(Date.now()+86400000).toISOString();const template={...current,revision:2};
+const current=buildBootstrapPolicy({revision:0,digest:null});current.grants[0].expiresAt=new Date(Date.now()+86400000).toISOString();const template={...current,revision:2,expiresAt:NO_POLICY_EXPIRY};
 try {
   const context = await browser.newContext({
       viewport: { width: 1280, height: 950 },
@@ -100,6 +101,15 @@ try {
   await expect(page.locator('#policy-stale')).toContainText('Superseded');
   await expect(page.locator('#policy-expired')).toContainText('Expired');
   for(const id of ['stale','expired']){await expect(page.locator('#policy-'+id).getByRole('button')).toHaveCount(0);await expect(page.locator('#policy-'+id).getByRole('textbox')).toHaveCount(0);}
+  const expiryMode=page.getByRole('checkbox',{name:'No expiry',exact:true});
+  await expect(expiryMode).toBeChecked();
+  const originalGrants=JSON.parse(await page.getByLabel('Policy document',{exact:true}).inputValue()).grants;
+  await expiryMode.uncheck();
+  await page.getByLabel('Expiry date (end of day UTC)',{exact:true}).fill('2030-12-31');
+  assert.equal(JSON.parse(await page.getByLabel('Policy document',{exact:true}).inputValue()).expiresAt,'2030-12-31T23:59:59.999Z');
+  await expiryMode.check();
+  const noExpiryDraft=JSON.parse(await page.getByLabel('Policy document',{exact:true}).inputValue());
+  assert.equal(noExpiryDraft.expiresAt,NO_POLICY_EXPIRY);assert.deepEqual(noExpiryDraft.grants,originalGrants);
   const prepare=page.getByRole('button',{name:'Prepare controller transaction',exact:true});
   await expect(prepare).toBeDisabled();
   await page.getByText('Review and renew individual grants',{exact:true}).click();
