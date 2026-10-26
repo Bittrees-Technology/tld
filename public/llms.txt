@@ -1,0 +1,7 @@
+# TLD · Bittrees
+
+> Restricted Bittrees administration application at https://tld.bittrees.org/.
+
+TLD requires authorized sign-in for its workspace. It supports role and permission administration and Safe account transaction preparation, subject to controller approval and Safe signatures.
+
+There are no public content pages or public sitemap on this host. Do not treat sign-in screens, workspace data, or transaction flows as public reference material. This file grants no access or transaction authority.

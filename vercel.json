@@ -9,10 +9,6 @@
     {
       "source": "/api/:endpoint*",
       "destination": "/api/index"
-    },
-    {
-      "source": "/((?!.well-known/|assets/|favicon.svg|robots.txt).*)",
-      "destination": "/index.html"
     }
   ],
   "headers": [

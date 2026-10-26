@@ -1,0 +1,7 @@
+User-agent: *
+Disallow: /api/
+Disallow: /connect/
+Disallow: /.well-known/
+
+# TLD is a restricted administration app. Pages retain noindex headers.
+# No public sitemap is provided.
