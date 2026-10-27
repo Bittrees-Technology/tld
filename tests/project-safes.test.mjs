@@ -31,16 +31,19 @@ test('rejection is bound to the original pending nonce and retired deployments c
 test('directory includes all projects and subDAOs without assigning unregistered accounts',async()=>{
  const {projectSafeDirectory}=await import('../lib/project-directory.mjs');
  const rows=projectSafeDirectory(registeredSafes({}));
- assert.equal(rows.length,28);
- assert.equal(new Set(rows.map(r=>r.id)).size,28);
+ assert.equal(rows.length,36);
+ assert.equal(new Set(rows.map(r=>r.id)).size,36);
  assert.deepEqual(rows.filter(r=>r.kind==='SubDAO').map(r=>r.id),['technology','business','community']);
- assert.equal(rows.filter(r=>!r.safe).length,23);
+ assert.equal(rows.filter(r=>!r.safe).length,31);
  assert.equal(rows.find(r=>r.id==='tld').shared,true);
+ for(const id of ['index','calendar','spacetrader','bbrf-pt','ecrypt','cryptoalegre','builders-advocacy-group','treeswap'])assert.equal(rows.find(r=>r.id===id).safe,null);
+ assert.equal(rows.find(r=>r.id==='spacetrader').website,'https://captain.bittrees.org');
+ assert.equal(rows.find(r=>r.id==='builders-advocacy-group').website,'https://www.buildersadvocacy.org');
  assert.equal(rows.find(r=>r.id==='gov').safe.name,'gov.bittrees.eth');
  const registered=projectSafeDirectory(registeredSafes({projectSafes:[{project:'technology',label:'Technology',address,ens:null},{project:'workflows',label:'Workflows',address:owner,ens:null}]}));
  assert.equal(registered.find(r=>r.id==='technology').safe.address,address);
  assert.equal(registered.find(r=>r.id==='workflow').safe.address,owner);
- assert.equal(registered.length,28);
+ assert.equal(registered.length,36);
 });
 
 test('project ENS verification supports external names without broadening Bittrees authority resolution',async()=>{
