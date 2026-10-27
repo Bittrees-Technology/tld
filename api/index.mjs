@@ -139,7 +139,7 @@ export default async function handler(req,res){
  const document=buildBootstrapPolicy(head,rows.map(r=>r.document));return send(200,{document,summary:{administrator:'raging.eth',administratorWallet:'0xe5350d96fc3161bf5c385843ec5ee24e8b465b2f',deciders:document.partnership.initialPartners,rule:'Strict majority of active full partners',juniorPartnersVote:false,associatesVote:false,activation:'Controller Safe signatures, execution and finalized proof required'}});
  }
  if(route==='controller/administration-template'&&req.method==='POST'){if(!access.write&&!access.manage)throw fail('Write access required',403);return send(200,{document:administrationTemplate(await defaultPolicy(sql),body),safeApprovalRequired:true});}
- if(route==='controller/validate'&&req.method==='POST')return send(200,await validateSharedPolicy(sql,body.document));
+ if(route==='controller/validate'&&req.method==='POST')return send(200,await validateSharedPolicy(sql,body.document,body.registryTransition));
  if(route==='controller/package'&&req.method==='POST'){if(!access.write&&!access.manage)throw fail('Write access required',403);return send(200,await prepareProjectPackage(sql,body,session.principal,state));}
  if(route==='controller/prepare'&&req.method==='POST'){if(!access.write&&!access.manage)throw fail('Write access required',403);return send(200,await prepareController(sql,body,session.principal,state));}
  if(route==='controller/sync'&&req.method==='POST')return send(200,await synchronizeController(sql));
