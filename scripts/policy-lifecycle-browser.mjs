@@ -127,6 +127,13 @@ try {
   await expect(page.getByRole('button',{name:'Validate and preview impact'})).toBeEnabled();
   await expect(prepare).toBeDisabled();
   await expect(page.getByRole('heading',{name:'Policy change impact'})).toHaveCount(0);
+  await page.getByLabel('Import reviewed policy draft',{exact:true}).setInputFiles({name:'draft.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({document,registryTransition:{version:1}}))});
+  assert.deepEqual(JSON.parse(await page.getByLabel('Policy document',{exact:true}).inputValue()),document);
+  await page.getByText('Linked registry activation checks',{exact:true}).click();
+  assert.deepEqual(JSON.parse(await page.getByLabel('Registry activation requirements',{exact:true}).inputValue()),{version:1});
+  await expect(prepare).toBeDisabled();
+  await page.getByLabel('Import reviewed policy draft',{exact:true}).setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({document,unexpected:true}))});
+  await expect(page.getByRole('alert')).toContainText('Expected a policy draft');
   await page.setViewportSize({width:390,height:844});
   await expect(page.getByLabel('Policy document',{exact:true})).toBeVisible();
   assert.deepEqual(errors,[]);
