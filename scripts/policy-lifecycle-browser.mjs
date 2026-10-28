@@ -117,8 +117,13 @@ try {
   await page.getByRole('button',{name:'Extend selected grants in draft'}).click();
   const document=JSON.parse(await page.getByLabel('Policy document',{exact:true}).inputValue());
   assert.equal(document.grants[0].expiresAt,document.expiresAt);
+  document.personalWorkflows={version:1,enabled:true,source:'workflow.bittrees.org',projects:['news'],actions:['create','manage','execute'],adapters:['human','roles-health'],ownerOnly:true,grantsSourceAuthority:false,schedulesAllowed:false};
+  document.scopes.push({id:'ecosystem.news',domain:'news.bittrees.eth',mode:'roles-authoritative'});
+  await page.getByLabel('Policy document',{exact:true}).fill(JSON.stringify(document,null,2));
   await page.getByRole('button',{name:'Validate and preview impact'}).click();
   await expect(page.getByRole('heading',{name:'Policy change impact'})).toBeVisible();
+  await expect(page.getByRole('region',{name:'Personal workflow policy'})).toContainText('Personal workflows · added');
+  await expect(page.getByRole('region',{name:'Personal workflow policy'})).toContainText('roles-health');
   await expect(prepare).toBeEnabled();
   await page.getByLabel('Policy document',{exact:true}).fill(JSON.stringify({...document,nonce:'b'.repeat(64)},null,2));
   await expect(prepare).toBeDisabled();
