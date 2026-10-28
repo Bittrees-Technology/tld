@@ -48,3 +48,21 @@ test('controller review, default drafts and activation storage retain the exact 
  const draft=await defaultPolicy(async parts=>parts.join('?').includes('SELECT revision,digest')?[{revision:2,digest}]:[{document,digest}]);assert.deepEqual(draft.personalWorkflows,feature);
  const bootstrap=buildBootstrapPolicy({revision:2,digest,document},[],now);assert.deepEqual(bootstrap.personalWorkflows,feature);
 });
+
+test('native role providers are explicit, scoped and optional without changing old approval bytes',async()=>{
+ const old=enabled(),oldBytes=policyMessage(old),oldDigest=policyDigest(old),parsed=parsePolicy(old,now);
+ assert.equal(Object.hasOwn(parsed.personalWorkflows,'nativeRoleProjects'),false);assert.equal(policyMessage(parsed),oldBytes);assert.equal(policyDigest(parsed),oldDigest);
+ const p=enabled();p.personalWorkflows.projects.push('crm','autonote');
+ p.scopes.push(...['crm','autonote'].map(project=>({id:'ecosystem.'+project,domain:project+'.bittrees.eth',mode:'roles-authoritative'})));
+ assert.equal(Object.hasOwn(parsePolicy(p,now).personalWorkflows,'nativeRoleProjects'),false,'Enrolled projects never auto-enable native providers');
+ for(const providers of [[],['crm'],['autonote'],['crm','autonote']]){
+  const draft={...p,personalWorkflows:{...p.personalWorkflows,nativeRoleProjects:providers}},checked=parsePolicy(draft,now);
+  assert.deepEqual(checked,draft);assert.notEqual(policyDigest(checked),policyDigest(p));
+  const next=await defaultPolicy(async parts=>parts.join('?').includes('SELECT revision,digest')?[{revision:p.revision,digest:policyDigest(checked)}]:[{document:checked,digest:policyDigest(checked)}]);
+  assert.deepEqual(next.personalWorkflows.nativeRoleProjects,providers);
+ }
+ for(const providers of [['crm','crm'],['news'],['CRM'],['crm','autonote','crm'],null,'crm'])assert.throws(()=>parsePolicy({...p,personalWorkflows:{...p.personalWorkflows,nativeRoleProjects:providers}},now));
+ assert.throws(()=>parsePolicy({...old,personalWorkflows:{...old.personalWorkflows,nativeRoleProjects:['crm']}},now),/enrolled project scopes/,'Native provider must be a subset of reviewed personal workflow projects');
+ for(const mode of [null,'observation-only','project-authoritative']){const q=structuredClone(p);q.personalWorkflows.nativeRoleProjects=['crm'];q.scopes=mode?q.scopes.map(s=>s.id==='ecosystem.crm'?{...s,mode}:s):q.scopes.filter(s=>s.id!=='ecosystem.crm');assert.throws(()=>parsePolicy(q,now),/enrolled project scopes/);}
+ assert.equal(decide({...p,personalWorkflows:{...p.personalWorkflows,nativeRoleProjects:['crm']}},{principal:'0x'+'1'.repeat(40),scope:'workflow',action:'create',resource:'registry'},now).allowed,false);
+});
