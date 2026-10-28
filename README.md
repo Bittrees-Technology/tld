@@ -113,3 +113,9 @@ The directory separates project identity (label, website, ENS name), approved pe
 Visible directory checks run in batches of three, inspect Ethereum ENS address records and the resolved contract on the selected network, and cache results for five minutes. Discovery does not enroll a Safe or grant membership. Missing address records, unavailable checks, mismatched assignments and detected-but-unregistered Safes have distinct labels. Proposer service calls are omitted for discovery and registration inspection.
 
 `project.update` changes shared display metadata through controller approval; `safe.update` verifies the deployed Safe and optional ENS binding during preparation and activation, and binds the prior registered address to prevent stale replacements. Both participate in the governance digest. Search and view filters are display-only.
+
+### Personal workflow policy compatibility
+
+TLD accepts the optional strict `personalWorkflows` configuration from Roles (schema source commit `99ce6cfdf63329023196b2f239770ad42161c523`). Review shows additions, changes and removal separately from grants. Legacy documents retain their exact signed representation. The configuration permits owner-bound create/manage/execute with human and roles-health adapters only; it requires explicit roles-authoritative Workflow and project scopes and grants no source authority, schedules, native AI or Safe rights. Current roles and source safeguards remain necessary at execution.
+
+Compatibility deployment does not activate a policy. A future approval must use the finalized current head, fresh roster and delegation continuity, a roster-preserving registry migration with bound activation requirements, and simulation of the full exact batch: registry `setPolicy` advances its epoch. Unbound previews and pending proposals are not ready-to-sign transactions.
