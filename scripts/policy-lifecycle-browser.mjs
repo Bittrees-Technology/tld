@@ -17,6 +17,8 @@ try {
       viewport: { width: 1280, height: 950 },
     }),
     errors = [];
+  const executionHash="0x"+"9".repeat(64),activeId="10000000-0000-4000-8000-000000000001",pendingId="10000000-0000-4000-8000-000000000002";
+  let rechecks=0,pendingChecks=0,activated=false;
   let issued = 0,
     items = [];
   await context.route("**/*", async (route) => {
@@ -41,7 +43,12 @@ try {
         safes: [{ address: ROOT, name: "bittrees.eth" }],
       };
   else if(url.pathname==='/api/safe/project-status')data={items:req.postDataJSON().projects.map(project=>({project,ens:project==='nftfactory'?'nftfactory.eth':project+'.bittrees.eth',status:project==='nftfactory'?'safe-found':'no-address',address:project==='nftfactory'?'0x'+'3'.repeat(40):null,checkedAt:new Date().toISOString()}))};
-    else if(url.pathname==='/api/controller')data={current:{document:current,revision:1},template,proposals:[{id:'stale',payload:{kind:'shared-policy',document:{revision:0}},created_at:new Date().toISOString(),status:'superseded',statusReason:'The shared policy has advanced.',message:'Historical approval',safe_tx_hash:'0x123'},{id:'expired',payload:{kind:'shared-policy',document:{revision:2}},created_at:new Date().toISOString(),status:'expired',statusReason:'This policy has expired.',message:'Expired approval',safe_tx_hash:'0x456'}],administrationBoundaries};
+    else if(url.pathname==='/api/controller')data={current:activated?{document:template,revision:2,digest:'pending-digest'}:{document:current,revision:1,digest:'active-digest'},template,proposals:[{id:activeId,digest:'active-digest',payload:{kind:'shared-policy',document:current},created_at:new Date().toISOString(),status:'activated',message:'Approved policy',proof:{transactionHash:executionHash}},{id:pendingId,digest:'pending-digest',payload:{kind:'shared-policy',document:template},created_at:new Date().toISOString(),status:activated?'activated':'prepared',message:'Pending approval',proof:activated?{transactionHash:executionHash}:null},{id:'stale',payload:{kind:'shared-policy',document:{revision:0}},created_at:new Date().toISOString(),status:'superseded',statusReason:'The shared policy has advanced.',message:'Historical approval',safe_tx_hash:'0x123'},{id:'expired',payload:{kind:'shared-policy',document:{revision:2}},created_at:new Date().toISOString(),status:'expired',statusReason:'This policy has expired.',message:'Expired approval',safe_tx_hash:'0x456'}],administrationBoundaries};
+    else if(url.pathname==='/api/controller/activate'){
+      const input=req.postDataJSON();assert.equal(input.transactionHash,executionHash);
+      if(input.recheck){assert.equal(input.id,activeId);assert.equal(input.recheck,true);rechecks++;data={status:'activated',verified:true};}
+      else{assert.equal(input.id,pendingId);pendingChecks++;if(pendingChecks===1)return route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({error:'Execution is not finalized yet.'})});activated=true;data={status:'activated',revision:2};}
+    }
     else if(url.pathname==='/api/controller/validate'){const document=req.postDataJSON().document;await new Promise(resolve=>setTimeout(resolve,150));data={impact:policyImpact(current,document),document};}
     else if (url.pathname === "/api/sso/profile") data={status:"not-shared",fields:null};
     else if (url.pathname === "/api/sso/status") data={configured:true,action:null};
@@ -101,6 +108,9 @@ try {
   await expect(page.locator('#policy-stale')).toContainText('Superseded');
   await expect(page.locator('#policy-expired')).toContainText('Expired');
   for(const id of ['stale','expired']){await expect(page.locator('#policy-'+id).getByRole('button')).toHaveCount(0);await expect(page.locator('#policy-'+id).getByRole('textbox')).toHaveCount(0);}
+  await page.getByRole('button',{name:'Recheck active policy',exact:true}).click();
+  await expect(page.getByText('Active policy approval verified. No policy or permissions were changed.',{exact:true})).toBeVisible();
+  assert.equal(rechecks,1);assert.equal(activated,false);
   const expiryMode=page.getByRole('checkbox',{name:'No expiry',exact:true});
   await expect(expiryMode).toBeChecked();
   const originalGrants=JSON.parse(await page.getByLabel('Policy document',{exact:true}).inputValue()).grants;
@@ -139,6 +149,13 @@ try {
   await expect(prepare).toBeDisabled();
   await page.getByLabel('Import reviewed policy draft',{exact:true}).setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({document,unexpected:true}))});
   await expect(page.getByRole('alert')).toContainText('Expected a policy draft');
+  const pending=page.locator('#policy-'+pendingId);
+  await pending.getByLabel('Ethereum execution transaction hash').fill(executionHash);
+  await pending.getByRole('button',{name:'Verify finality & enforce'}).click();
+  await expect(page.getByText('Execution is not finalized yet.',{exact:true}).first()).toBeVisible();
+  assert.equal(activated,false);
+  await pending.getByRole('button',{name:'Verify finality & enforce'}).click();
+  await expect(pending).toContainText('Enforced');assert.equal(pendingChecks,2);assert.equal(activated,true);
   await page.setViewportSize({width:390,height:844});
   await expect(page.getByLabel('Policy document',{exact:true})).toBeVisible();
   assert.deepEqual(errors,[]);
