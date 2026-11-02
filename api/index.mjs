@@ -143,7 +143,12 @@ export default async function handler(req,res){
  if(route==='controller/package'&&req.method==='POST'){if(!access.write&&!access.manage)throw fail('Write access required',403);return send(200,await prepareProjectPackage(sql,body,session.principal,state));}
  if(route==='controller/prepare'&&req.method==='POST'){if(!access.write&&!access.manage)throw fail('Write access required',403);return send(200,await prepareController(sql,body,session.principal,state));}
  if(route==='controller/sync'&&req.method==='POST')return send(200,await synchronizeController(sql));
- if(route==='controller/activate'&&req.method==='POST')return send(200,await activateController(sql,body.id,body.transactionHash));
+ if(route==='controller/activate'&&req.method==='POST'){
+ if(typeof body.id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.id))throw fail('Choose a saved controller approval');
+ if(typeof body.transactionHash!=='string'||!/^0x[a-f0-9]{64}$/i.test(body.transactionHash))throw fail('Ethereum execution transaction hash required');
+ if(body.recheck!==undefined&&typeof body.recheck!=='boolean')throw fail('Invalid approval recheck');
+ return send(200,await activateController(sql,body.id,body.transactionHash,{recheck:body.recheck===true}));
+ }
  if(route==='workspace'&&req.method==='GET'){
  const audit=await sql`SELECT actor,action,revision,created_at FROM tld_audit ORDER BY revision DESC LIMIT 100`;
  return send(200,{...state,principal:session.principal,access,memberships:member,sources:displaySources(sources),audit,safes:registeredSafes(state.document),controller:{name:'bittrees.eth',address:ROOT}});
@@ -157,5 +162,7 @@ export default async function handler(req,res){
  return send(200,{ok:true,revision:rows[0].revision});
  }
  return send(404,{error:'Not found'});
- }catch(e){const status=e.status|| (e.name==='ZodError'?400:503);return send(status,{error:status===503?'Service unavailable. Retry shortly; access remains protected.':e.name==='ZodError'?'Invalid action fields':e.message});}
+ }catch(e){const status=e.status|| (e.name==='ZodError'?400:503);
+ if(new URL(req.url,origin()).pathname==='/api/controller/activate'&&status>=500)console.error('TLD_CONTROLLER_ACTIVATION_FAILED',{name:String(e.name||'Error').replace(/[^a-zA-Z0-9_]/g,'').slice(0,64),code:typeof e.code==='string'&&/^[A-Z0-9_]{1,50}$/.test(e.code)?e.code:'UNEXPECTED'});
+ return send(status,{error:e.code==='CONTROLLER_RECEIPT_UNAVAILABLE'?e.message:status===503?'Service unavailable. Retry shortly; access remains protected.':e.name==='ZodError'?'Invalid action fields':e.message});}
 }

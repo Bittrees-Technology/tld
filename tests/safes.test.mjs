@@ -10,11 +10,11 @@ test('transaction validation rejects dangerous ambiguity and typed signatures bi
 });
 test('delegate signatures bind address, hour and chain',()=>{const a=delegateTypedData(ROOT,100);assert.notEqual(hashTypedData(a),hashTypedData(delegateTypedData(zero,100)));assert.notEqual(hashTypedData(a),hashTypedData(delegateTypedData(ROOT,101)));assert.equal(a.domain.chainId,1)});
 test('failed, unfinalized and wrong-receipt proposals cannot activate',async()=>{
- const hash='0x'+'1'.repeat(64),proposal={safe_tx_hash:hash,message:'approval'},client={getTransactionReceipt:async()=>({status:'reverted'})};
+ const hash='0x'+'1'.repeat(64),proposal={safe_tx_hash:hash,message:'approval'},client={getTransactionReceipt:async()=>({status:'reverted',transactionHash:hash})};
  await assert.rejects(()=>verifyExecution(proposal,hash,{client,verify:async()=>{}}),/failed/);
- client.getTransactionReceipt=async()=>({status:'success',blockNumber:100n,blockHash:hash,logs:[]});client.getBlock=async()=>({number:99n,hash});
+ client.getTransactionReceipt=async()=>({status:'success',transactionHash:hash,blockNumber:100n,blockHash:hash,logs:[]});client.getBlock=async()=>({number:99n,hash});
  await assert.rejects(()=>verifyExecution(proposal,hash,{client,verify:async()=>{}}),/not finalized/);
- client.getBlock=async()=>({number:110n,hash});await assert.rejects(()=>verifyExecution(proposal,hash,{client,verify:async()=>{}}),/does not prove/);
+ client.getBlock=async()=>({number:110n,hash,transactions:[hash]});await assert.rejects(()=>verifyExecution(proposal,hash,{client,verify:async()=>{}}),/does not prove/);
 });
 
 test('workspace notes do not stale a governance approval, but permission changes do',()=>{const a=initial(),b=structuredClone(a);b.entries.push({text:'new note'});assert.equal(governanceDigest(a),governanceDigest(b));b.permissions[0].status='paused';assert.notEqual(governanceDigest(a),governanceDigest(b));});

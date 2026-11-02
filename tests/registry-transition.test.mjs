@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {keccak256,toBytes} from 'viem';
 import {parseRegistryTransition,registryTransitionNonce,requireRegistryTransition,verifyRegistryTransition,REGISTRY_RELEASE} from '../lib/registry-transition.mjs';
 import {policyExpirySeconds} from '../shared/policy-expiry.mjs';import {ROOT} from '../lib/policy.mjs';
-import {activateController} from '../lib/controller.mjs';import {parsePolicy,policyMessage} from '../lib/shared-authority.mjs';
+import {activateController} from '../lib/controller.mjs';import {parsePolicy,policyMessage,policyDigest} from '../lib/shared-authority.mjs';
 const wallet='0x'+'2'.repeat(40),zero='0x'+'0'.repeat(40),absent='0x'+'3'.repeat(40),manifest='0x'+'1'.repeat(64),digest='a'.repeat(64),expires='18446744073709551615';
 const transition=()=>({version:1,chainId:1,registry:REGISTRY_RELEASE.address,previousPolicyDigest:'b'.repeat(64),projects:[{id:'calendar',manifest,enabled:true}],appointments:[{project:'calendar',wallet,role:'superadmin',expiresAt:expires},{project:'calendar',wallet,role:'admin',parent:zero,expiresAt:expires}],absentAdmins:[{project:'calendar',wallet:absent}]});
 const policy=r=>({nonce:registryTransitionNonce(r),previousDigest:r.previousPolicyDigest,expiresAt:'9999-12-31T23:59:59.999Z'});
@@ -18,4 +18,17 @@ test('real controller activation cannot write the policy head before registry ve
  await assert.rejects(()=>activateController(sql,'proposal','0x'+'8'.repeat(64),{verify,verifyRegistry:async()=>{verified++;throw Object.assign(Error('Registry incomplete'),{status:409});}}),e=>e.status===409);assert.equal(writes,0);assert.equal(verified,1);
  const result=await activateController(sql,'proposal','0x'+'8'.repeat(64),{verify,verifyRegistry:async()=>({projects:1,appointments:2})});assert.equal(writes,1);assert.equal(result.status,'activated');assert.equal(result.proof.registryTransition.appointments,2);
  delete proposal.payload.registryTransition;await assert.rejects(()=>activateController(sql,'proposal','0x'+'8'.repeat(64),{verify,verifyRegistry:async()=>{throw Error('Must not reach verification');}}),e=>e.status===409);assert.equal(writes,1);
+});
+test('active-policy web recheck repeats the full approval and registry guards without writing',async()=>{
+ const r=transition(),document=parsePolicy({version:1,audience:'https://roles.bittrees.org',chainId:1,revision:2,previousDigest:r.previousPolicyDigest,issuedAt:new Date().toISOString(),expiresAt:'9999-12-31T23:59:59.999Z',nonce:registryTransitionNonce(r),scopes:[{id:'roles',domain:'roles.bittrees.eth',mode:'roles-authoritative'}],roles:[{id:'roles.viewer',scope:'roles',authentication:'wallet',actions:['directory.read']}],grants:[],suspensions:[]}),hash='0x'+'8'.repeat(64),proposal={id:'approved',status:'activated',payload:{kind:'shared-policy',document,registryTransition:r},message:policyMessage(document),proof:{transactionHash:hash}};
+ let writes=0,verified=0,registryChecks=0;const head={revision:2,digest:policyDigest(document)};
+ const sql=async parts=>{const query=parts.join('?');if(query.includes('SELECT * FROM tld_proposals'))return [proposal];if(query.includes('SELECT revision,digest'))return [head];writes++;throw Error('Recheck must not write');};
+ const options={recheck:true,verify:async(p,h)=>{verified++;assert.equal(h,hash);return {transactionHash:h};},verifyRegistry:async()=>{registryChecks++;return {appointments:2};}};
+ const result=await activateController(sql,'approved',hash,options);assert.equal(result.verified,true);assert.equal(result.revision,2);assert.equal(verified,1);assert.equal(registryChecks,1);assert.equal(writes,0);
+ await assert.rejects(()=>activateController(sql,'approved','0x'+'9'.repeat(64),options),e=>e.status===409);
+ head.digest='wrong';await assert.rejects(()=>activateController(sql,'approved',hash,options),e=>e.status===409);head.digest=policyDigest(document);
+ await assert.rejects(()=>activateController(sql,'approved',hash,{...options,verifyRegistry:async()=>{throw Object.assign(Error('Incomplete'),{status:409});}}),e=>e.status===409);
+ await assert.rejects(()=>activateController(sql,'approved',hash,{...options,verify:async()=>{throw Object.assign(Error('Not finalized'),{status:409});}}),e=>e.status===409);
+ await assert.rejects(()=>activateController(sql,'approved',hash,{...options,verifyRegistry:async()=>{head.digest='advanced';return {appointments:2};}}),e=>e.status===409);head.digest=policyDigest(document);
+ delete proposal.payload.registryTransition;await assert.rejects(()=>activateController(sql,'approved',hash,options),e=>e.status===409);assert.equal(writes,0);
 });
