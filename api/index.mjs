@@ -1,3 +1,4 @@
+import {projectRolePackageStatus, verifyProjectRoleExecution} from '../lib/project-role-review.mjs';
 import {observeProject} from '../lib/project-observations.mjs';
 import {projectSafeDirectory} from '../lib/project-directory.mjs';
 import {proposalLifecycle,assertProposalCurrent,assertControllerTransactionCurrent} from '../lib/controller.mjs';
@@ -32,7 +33,7 @@ export default async function handler(req,res){
  try{
  const route=new URL(req.url,origin()).pathname.replace(/^\/api\/?/,'');
  if(route==='shared-roles-health'&&req.method==='GET')return send(200,{protocol:'bittrees-roles-ecosystem-v1',project:'tld',configured:!!process.env.ROLES_ECOSYSTEM_REQUEST_PRIVATE_KEY&&!!process.env.ROLES_ECOSYSTEM_DECISION_PUBLIC_KEY});
- if(route==='health'&&req.method==='GET')return send(200,{ok:true,site:'tld.bittrees.org',controller:'bittrees.eth',scope:'controller-signed-connected-policy',safeDashboard:true,mcp:{endpoint:"/api/mcp",mode:"authenticated-preparation-only",safeApprovalRequired:true}});
+ if(route==='health'&&req.method==='GET')return send(200,{ok:true,site:'tld.bittrees.org',controller:'bittrees.eth',scope:'controller-signed-connected-policy',safeDashboard:true,projectRolePackage:projectRolePackageStatus(),mcp:{endpoint:"/api/mcp",mode:"authenticated-preparation-only",safeApprovalRequired:true}});
  if(route==='mcp')return mcpHttp(req,res,{sql:process.env.DATABASE_URL?neon(process.env.DATABASE_URL):null,origin:origin()});
  if(route==='roles-feed')return handleRoleFeed(req,res);
  if(route.startsWith('sso/')){
@@ -125,7 +126,11 @@ export default async function handler(req,res){
  if(route==='capital/submit'&&req.method==='POST')return send(200,await submitCapital(body,session.principal));
  if(route==='controller'&&req.method==='GET'){
  const proposals=await sql`SELECT id,actor,payload,message,digest,safe_tx_hash,transaction_data,status,proof,created_at FROM tld_proposals ORDER BY created_at DESC LIMIT 50`;
- const current=await authorityState(sql);return send(200,{current,template:await defaultPolicy(sql),administrationBoundaries,proposals:proposals.map(p=>({...p,...proposalLifecycle(p,{head:current,workspace:state})}))});
+ const current=await authorityState(sql);return send(200,{current,template:await defaultPolicy(sql),administrationBoundaries,projectRolePackage:projectRolePackageStatus(),proposals:proposals.map(p=>({...p,...proposalLifecycle(p,{head:current,workspace:state})}))});
+ }
+ if(route==='controller/project-roles/verify'&&req.method==='POST'){
+  if(!access.manage)throw fail('Controller administration access required',403);
+  return send(200,await verifyProjectRoleExecution(sql,body,{verifyRoot}));
  }
  if(route==='controller/review'&&req.method==='POST'){
  const [proposal]=await sql`SELECT * FROM tld_proposals WHERE id=${body.id}`;
