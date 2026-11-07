@@ -32,3 +32,81 @@ test('active-policy web recheck repeats the full approval and registry guards wi
  await assert.rejects(()=>activateController(sql,'approved',hash,{...options,verifyRegistry:async()=>{head.digest='advanced';return {appointments:2};}}),e=>e.status===409);head.digest=policyDigest(document);
  delete proposal.payload.registryTransition;await assert.rejects(()=>activateController(sql,'approved',hash,options),e=>e.status===409);assert.equal(writes,0);
 });
+
+function definitionFixture() {
+ const {client,release}=fixture();
+ const operationalRole='0x'+'7'.repeat(64);
+ const r={
+  ...transition(),
+  version:2,
+  previousEpoch:'1',
+  projects:[{id:'crypto-directory',manifest,enabled:true,epoch:'2'}],
+  appointments:transition().appointments.map(a=>({...a,project:'crypto-directory'})),
+  absentAdmins:[{project:'crypto-directory',wallet:absent}],
+  definitions:['editor','reviewer'].map((role,i)=>({
+   role,capabilities:'0x'+String(i+5).repeat(64),version:'1',adminAssignable:true,enabled:true,
+  })),
+  operationalAppointments:[{
+   project:'crypto-directory',subject:'0x'+'8'.repeat(64),role:operationalRole,
+   issuer:ROOT,authority:1,expiresAt:expires,definitionVersion:'2',
+  }],
+ };
+ const p=policy(r),read=client.readContract;
+ const reviewerKey=keccak256(toBytes('bittrees.project.crypto-directory.role.reviewer.v1'));
+ client.readContract=async a=>{
+  switch(a.functionName){
+   case 'policyEpoch':return 2n;
+   case 'projects':return [manifest,2n,true];
+   case 'superadmins':return [BigInt(expires),1n,1n,2n,2n];
+   case 'administrators':return [zero,0n,BigInt(expires),1n,2n,2n];
+   case 'definitions':return [r.definitions[a.args[1]===reviewerKey?1:0].capabilities,1n,true,true];
+   case 'hasRole':return true;
+   case 'assignments':return [ROOT,1,0n,BigInt(expires),2n,2n,2n];
+   default:return read(a);
+  }
+ };
+ return {r,p,client,release};
+}
+
+test('v2 requires a separately reviewed roster and binds operational appointments to both commitments',async t=>{
+ const {definitionTransitionCommitment}=await import('../lib/registry-transition-v2.mjs');
+ const pin='TLD_REVIEWED_REGISTRY_TRANSITION_V2';
+ const {r,p,client,release}=definitionFixture();
+ t.mock.method(client,'getChainId',async()=>1);
+ const saved=process.env[pin];
+ t.after(()=>{if(saved===undefined)delete process.env[pin];else process.env[pin]=saved;});
+ delete process.env[pin];
+ await assert.rejects(()=>verifyRegistryTransition(p,r,digest,{client,release}),/reviewed complete registry roster/);
+ assert.equal(client.getChainId.mock.callCount(),0);
+ process.env[pin]=definitionTransitionCommitment(parseRegistryTransition(r));
+ const omitted={...r,operationalAppointments:[]};
+ assert.throws(()=>requireRegistryTransition(p,omitted),/do not match the signed policy/);
+ assert.throws(()=>requireRegistryTransition(policy(omitted),omitted),/reviewed complete registry roster/);
+ const proof=await verifyRegistryTransition(p,r,digest,{client,release});
+ assert.equal(proof.definitions,2);
+ assert.equal(proof.operationalAppointments,1);
+ assert.equal(proof.continuityCommitment,process.env[pin]);
+});
+
+test('v2 rejects wrong definitions, expired or reissued operational assignments and epoch changes at either head',async t=>{
+ const {definitionTransitionCommitment}=await import('../lib/registry-transition-v2.mjs');
+ const pin='TLD_REVIEWED_REGISTRY_TRANSITION_V2',saved=process.env[pin];
+ t.after(()=>{if(saved===undefined)delete process.env[pin];else process.env[pin]=saved;});
+ const mutations=[
+  ['definitions',['0x'+'9'.repeat(64),1n,true,true]],
+  ['definitions',['0x'+'5'.repeat(64),2n,true,true]],
+  ['hasRole',false],
+  ['assignments',[wallet,2,1n,BigInt(expires),2n,2n,2n]],
+  ['assignments',[ROOT,1,0n,BigInt(expires),1n,2n,2n]],
+  ['assignments',[ROOT,1,0n,BigInt(expires),2n,2n,1n]],
+  ['administrators',[zero,0n,BigInt(expires),1n,1n,2n]],
+  ['projects',[manifest,1n,true]],
+  ['policyEpoch',3n],
+ ];
+ for(const blockNumber of [90n,100n])for(const [name,value] of mutations){
+  const {r,p,client,release}=definitionFixture(),read=client.readContract;
+  process.env[pin]=definitionTransitionCommitment(parseRegistryTransition(r));
+  client.readContract=async a=>a.functionName===name&&a.blockNumber===blockNumber?value:read(a);
+  await assert.rejects(()=>verifyRegistryTransition(p,r,digest,{client,release}),e=>e.status===409);
+ }
+});
