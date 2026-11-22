@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {encodeAbiParameters,hashMessage,parseAbiParameters} from 'viem';
+import {encodeAbiParameters,hashMessage,parseAbiParameters,hashTypedData} from 'viem';
 import {
  READ_CAPSULE_KIND,READ_CAPSULE_REVOCATION_KIND,readAdmissionCapsuleRecipe,
  readAdmissionRevocationRecipe,readAdmissionCapsuleLifecycle,activateReadAdmissionCapsule,
@@ -36,7 +36,9 @@ function fixture() {
  const proposal={id:'8ebdb2dd-8b39-4815-a5d2-02bce9f343e1',status:'prepared',safe_tx_hash:hash,
   message:recipe.message,digest:recipe.digest,
   payload:{kind:READ_CAPSULE_KIND,document:recipe.document,expectedHead:recipe.expectedHead}};
- const proof={transactionHash:tx,blockNumber:'90',blockHash,finalizedBlockNumber:'100'};
+ const proof={transactionHash:tx,blockNumber:'90',blockHash,finalizedBlockNumber:'100',mode:'safe-1.4.1-recorded-message-v1',
+  safeTxHash:hash,safeMessageHash:hashTypedData({domain:{chainId:1,verifyingContract:ROOT},primaryType:'SafeMessage',
+   types:{SafeMessage:[{name:'message',type:'bytes'}]},message:{message:hashMessage(recipe.message)}}),rootConfigurationDigest:capsule.chain.rootConfigurationDigest};
  const writes=[];
  const deps={
   readContext:async()=>structuredClone(context),
@@ -138,9 +140,9 @@ test('existing exact-message finalized Safe verifier gates capsule publication',
   getBlock:async args=>({number:args.blockTag==='finalized'?100n:90n,hash:blockHash,transactions:[tx]}),
   readContract:async args=>args.args[0]===approvedHash?'0x1626ba7e':'0xffffffff',
  };
- f.deps.verifyExecution=(proposal,transactionHash)=>verifyExecution(proposal,transactionHash,{
+ f.deps.verifyExecution=async(proposal,transactionHash)=>({...f.proof,...await verifyExecution(proposal,transactionHash,{
   client,verify:async()=>{rootChecks++;},receiptFallback:client,
- });
+ })});
  approvedHash=hashMessage('wrong message');
  await assert.rejects(()=>activate(f),e=>e.status===403);
  assert.equal(f.writes.length,0);
@@ -163,6 +165,8 @@ test('root-approved revocation has a distinct message and monotonic head, denyin
  },{now});
  const proposal={...f.proposal,message:revoke.message,digest:revoke.digest,
   payload:{kind:READ_CAPSULE_REVOCATION_KIND,document:revoke.document,expectedHead:active}};
+ f.deps.verifyExecution=async()=>({...f.proof,safeMessageHash:hashTypedData({domain:{chainId:1,verifyingContract:ROOT},primaryType:'SafeMessage',
+  types:{SafeMessage:[{name:'message',type:'bytes'}]},message:{message:hashMessage(revoke.message)}})});
  const result=await activateReadAdmissionCapsule(proposal,tx,f.deps,{now:()=>now});
  assert.equal(result.status,'revoked');
  assert.equal(result.generation,2);
@@ -192,4 +196,15 @@ test('email delivery eligibility and source key are explicit signed scope, never
  assert.throws(()=>parseReadAdmissionCapsule(document,now));
  document.consumer.emailCodeEligibility='disabled';document.chain.registryPolicyDigest='9'.repeat(64);
  assert.throws(()=>parseReadAdmissionCapsule(document,now));
+});
+
+
+test('generic, mismatched specialized proof and malformed head generation cannot publish',async()=>{
+ for(const mutate of [
+  f=>delete f.proof.mode,
+  f=>f.proof.safeMessageHash='0x'+'9'.repeat(64),
+  f=>f.proof.safeTxHash='0x'+'9'.repeat(64),
+  f=>f.proof.rootConfigurationDigest='9'.repeat(64),
+  f=>f.context.capsuleHead.generation=1,
+ ]) { const f=fixture();mutate(f);await assert.rejects(()=>activate(f));assert.equal(f.writes.length,0); }
 });
