@@ -10,6 +10,7 @@ if(!process.argv[2])throw Error('Pass the existing authorized Roles checkout');
 const remote=execFileSync('git',['remote','get-url','origin'],{cwd:root,encoding:'utf8'}).trim();
 if(!/github\.com[:/]Bittrees-Technology\/roles(?:\.git)?$/i.test(remote))throw Error('Authorized Roles source required');
 const exports=[
+ ['lib/read-publication-intents.mjs',['parseReadPublicationCommand','readPublicationCommandDigest','readPublicationProposal','registerReadPublicationIntent','readPublicationIntent','parseReadPublicationReceipt','READ_PUBLICATION_FINALIZER_BODY_DIGEST','READ_PUBLICATION_INTENT_GUARD_BODY_DIGEST','READ_PUBLICATION_CONTROLLER_LOCK_BODY_DIGEST']],
  ['lib/read-admission-dependencies.mjs',['collectReadAdmissionDependencies','collectReadAdmissionRootDependencies','collectLegacyEmailDeliveryDependencies']],
  ['lib/read-admission-bootstrap.mjs',['collectReadAdmissionBootstrap','initializeReadAdmissionBootstrap']],
  ['lib/read-admission-transport.mjs',['createReadAdmissionTransport']],

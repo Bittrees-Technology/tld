@@ -1,3 +1,4 @@
+import {nativeFixtureEntry} from './read-publication-intent-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {deliveryFixture} from './legacy-email-delivery-fixture.mjs';
@@ -94,11 +95,11 @@ test('supplement publication CAS has one write and full rollback on audit failur
 test('supplement committed response loss reconciles without proof, collectors or a replacement write',async()=>{
  const s=await deliveryFixture();try {
   let lost=false;
-  const db={query:async(text,params)=>{const result=await s.db.query(text,params);if(text.includes('UPDATE public.tld_proposals SET')&&!lost){lost=true;throw Error('Synthetic response loss');}return result;}};
-  const store=createLegacyEmailDeliveryStore({db,policy:s.policy,readDependencies:s.readDependencies,readRootDependencies:s.readRootDependencies});
+  const db={query:async(text,params)=>{const result=await s.db.query(text,params);if(text.includes('SELECT public.roles_read_finalize_publication_intent(')&&!lost){lost=true;throw Error('Synthetic response loss');}return result;}};
+  const store=createLegacyEmailDeliveryStore({db,readNativeEntry:nativeFixtureEntry,policy:s.policy,readDependencies:s.readDependencies,readRootDependencies:s.readRootDependencies});
   await assert.rejects(()=>activateLegacyEmailDelivery(s.f.proposal,s.f.txHash,{...store,verifyExecution:async()=>s.proof}),/response loss/);
   const noop=()=>{throw Error('No collection for saved receipt');};
-  const recovery=createLegacyEmailDeliveryStore({db:s.db,readDependencies:noop,now:()=>Date.now()+366*86400000});
+  const recovery=createLegacyEmailDeliveryStore({readNativeEntry:nativeFixtureEntry,db:s.db,readDependencies:noop,now:()=>Date.now()+366*86400000});
   const receipt=await activateLegacyEmailDelivery(s.f.proposal,s.f.txHash,{...recovery,verifyExecution:noop});assert(receipt.reconciled);assert.equal(receipt.status,'active');
   assert.equal((await s.db.query('SELECT count(*) AS n FROM public.roles_email_delivery_policies')).rows[0].n,1);
  }finally {await s.db.close();}
@@ -108,8 +109,8 @@ test('supplement committed response loss reconciles without proof, collectors or
 test('final supplemental SQL guard detects a V2 generation race before any publication',async()=>{
  const s=await deliveryFixture();try {
   let raced=false;
-  const db={query:async(text,params)=>{if(text.includes('UPDATE public.tld_proposals SET')&&!raced){raced=true;await s.db.exec('UPDATE public.roles_read_capsule_head SET generation=generation+1');}return s.db.query(text,params);}};
-  const store=createLegacyEmailDeliveryStore({db,policy:s.policy,readDependencies:s.readDependencies,readRootDependencies:s.readRootDependencies});
+  const db={query:async(text,params)=>{if(text.includes('SELECT public.roles_read_finalize_publication_intent(')&&!raced){raced=true;await s.db.exec('UPDATE public.roles_read_capsule_head SET generation=generation+1');}return s.db.query(text,params);}};
+  const store=createLegacyEmailDeliveryStore({db,readNativeEntry:nativeFixtureEntry,policy:s.policy,readDependencies:s.readDependencies,readRootDependencies:s.readRootDependencies});
   await assert.rejects(()=>activateLegacyEmailDelivery(s.f.proposal,s.f.txHash,{...store,verifyExecution:async()=>s.proof}));
   assert(raced);assert.equal((await s.db.query('SELECT revision FROM public.roles_email_delivery_head')).rows[0].revision,0);
   assert.equal((await s.db.query('SELECT count(*) AS n FROM public.roles_email_delivery_policies')).rows[0].n,0);
@@ -141,7 +142,7 @@ test('supplement receipt reconciliation accepts driver bigint strings without re
    if(text.startsWith('SELECT c.*'))for(const row of result.rows)row.revision=String(row.revision);
    return result;
   }};
-  const store=createLegacyEmailDeliveryStore({db,readDependencies:()=>{throw Error('No fresh authority for receipt');}});
+  const store=createLegacyEmailDeliveryStore({db,readNativeEntry:nativeFixtureEntry,readDependencies:()=>{throw Error('No fresh authority for receipt');}});
   assert.equal((await store.reconcile(s.f.proposal,s.f.txHash)).reconciled,true);
  }finally {await s.db.close();}
 });

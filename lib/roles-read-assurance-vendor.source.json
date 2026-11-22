@@ -1,9 +1,9 @@
 {
   "repository": "Bittrees-Technology/roles",
-  "commit": "eba1a21bbab603b7921958b200632cdbab184d49",
+  "commit": "c1626609a27d694ed2a4bc058ecf21fe8095dcc8",
   "dirty": false,
-  "sourceTreeDigest": "4827d8878ddd5d0692c51bf82087b391f214a81dd8305286e4eff9c47ed1e63e",
-  "bundleSha256": "ebe14674b65a71cbd5fa208635a631a2e9c061c12dd2da1735360508da392905",
+  "sourceTreeDigest": "48f4bc45f8f8fc1ee899835f80687463802e6ad6a177d3bf115c302b01904d5b",
+  "bundleSha256": "2e5b5bd8f0f6673a9a822ef43d461cca7cd8ccf86bd0da411935808bce1cd910",
   "inputs": [
     {
       "path": "adapters/ecosystem-client.mjs",
@@ -97,13 +97,13 @@
     },
     {
       "path": "lib/read-admission-bootstrap.mjs",
-      "sha256": "c76970caf0865c20c65396a425b2e03ee378c99c05afc45c73bca363057147f5",
-      "bytes": 8888
+      "sha256": "7051e8ae9b0d25c4ebb705c1c5603ba59d31435ee733fda699ff180bc8298482",
+      "bytes": 9061
     },
     {
       "path": "lib/read-admission-database.mjs",
-      "sha256": "f7bb9be7c7f091a5999b9455b6814dc1457036363b709e24788790f3533211fb",
-      "bytes": 10534
+      "sha256": "decb4369845051bfa2fb5578ab119c1d7859d63aff0dd849c107ff9ee2214705",
+      "bytes": 10618
     },
     {
       "path": "lib/read-admission-dependencies.mjs",
@@ -129,6 +129,11 @@
       "path": "lib/read-admission-watch.mjs",
       "sha256": "8f114facda11e10b89e8469247bf0a836b3e945c72194faf61678edc05e30795",
       "bytes": 5423
+    },
+    {
+      "path": "lib/read-publication-intents.mjs",
+      "sha256": "a3ed584be8fe06781d4172957f644a1aa669d7a25ff5014dd9804c6d782ca607",
+      "bytes": 7524
     },
     {
       "path": "lib/research-credentials.mjs",
@@ -317,6 +322,15 @@
     }
   ],
   "exports": [
+    "parseReadPublicationCommand",
+    "readPublicationCommandDigest",
+    "readPublicationProposal",
+    "registerReadPublicationIntent",
+    "readPublicationIntent",
+    "parseReadPublicationReceipt",
+    "READ_PUBLICATION_FINALIZER_BODY_DIGEST",
+    "READ_PUBLICATION_INTENT_GUARD_BODY_DIGEST",
+    "READ_PUBLICATION_CONTROLLER_LOCK_BODY_DIGEST",
     "collectReadAdmissionDependencies",
     "collectReadAdmissionRootDependencies",
     "collectLegacyEmailDeliveryDependencies",
@@ -360,6 +374,7 @@
     "viem/chains",
     "viem/chains",
     "viem/chains",
+    "zod",
     "zod",
     "zod",
     "zod",

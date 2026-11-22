@@ -5,3 +5,5 @@ dist/
 .vercel/
 .DS_Store
 .vercel
+
+.local-read-publication-pg-*/

@@ -1,3 +1,4 @@
+import {registerFixtureIntent,nativeFixtureEntry} from './read-publication-intent-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -14,6 +15,7 @@ async function setup() {
  await db.exec(await readFile(new URL('./fixtures/read-admission-mirror.sql',import.meta.url),'utf8'));
  await db.exec(await readFile(new URL('./fixtures/read-admission-publication-prerequisites.sql',import.meta.url),'utf8'));
  await db.exec(await readFile(new URL('./fixtures/read-admission-controller-lock.sql',import.meta.url),'utf8'));
+ await db.exec(await readFile(new URL('./fixtures/read-publication-intents.sql',import.meta.url),'utf8'));
  const policy={revision:30,expiresAt:'9999-12-31T23:59:59.999Z',version:1};
  const controllerDigest=createHash('sha256').update('Bittrees Roles policy approval v1\n'+canonical(policy)).digest('hex');
  const capsule=structuredClone(f.proposal.payload.document);
@@ -27,8 +29,7 @@ async function setup() {
  await db.query(`INSERT INTO roles_read_sync_state(watch_digest,policy_digest,chain_id,root_configuration_digest,health,latest_block,latest_block_hash,finalized_block,finalized_block_hash,contiguous,dependencies_reviewed,last_event_poll_at)
  VALUES($1,$2,1,$3,'healthy',101,$4,100,$5,true,true,clock_timestamp())`,[capsule.watch.digest,controllerDigest,capsule.chain.rootConfigurationDigest,'0x'+'b'.repeat(64),'0x'+'a'.repeat(64)]);
  async function saveProposal(p) {
-  await db.query(`INSERT INTO tld_proposals(id,actor,payload,message,digest,safe_tx_hash,transaction_data) VALUES($1,$2,$3,$4,$5,$6,$7)`,
-   [p.id,ROOT,JSON.stringify(p.payload),p.message,p.digest,p.safe_tx_hash,JSON.stringify(p.transaction_data)]);
+  await registerFixtureIntent(db,p,f.txHash);
  }
  await saveProposal(f.proposal);
  const dependency={verified:true,checkedAt:Date.now(),expiresAt:Date.now()+4900,chain:structuredClone(capsule.chain),
@@ -36,7 +37,7 @@ async function setup() {
   requiresRootApproval:true,eventContinuityVerified:false,guard:'7'.repeat(64)};
  const readDependencies=async()=>dependency;
  const readRootDependencies=async()=>({...dependency,chain:{chainId:1,root:ROOT,rootConfigurationDigest:dependency.chain.rootConfigurationDigest}});
- const store=createReadAdmissionPublicationStore({db,capsule,readDependencies,readRootDependencies});
+ const store=createReadAdmissionPublicationStore({db,readNativeEntry:nativeFixtureEntry,capsule,readDependencies,readRootDependencies});
  const deps={...store,verifyExecution:async()=>proof};
  const activate=()=>activateReadAdmissionCapsule(f.proposal,f.txHash,deps);
  return {db,f,store,deps,proof,capsule,activate,saveProposal,controllerDigest,dependency,readDependencies,readRootDependencies};
@@ -47,7 +48,7 @@ test('real local publication atomically persists capsule, head, immutable propos
   const result=await s.activate();assert.equal(result.status,'active');
   const head=(await s.db.query('SELECT revision,digest,generation,status FROM roles_read_capsule_head')).rows[0];
   assert.deepEqual(head,{revision:1,digest:s.f.proposal.digest,generation:1,status:'active'});
-  assert.equal((await s.db.query('SELECT status FROM tld_proposals')).rows[0].status,'activated');
+  assert.equal((await s.db.query('SELECT status FROM roles_read_publication_intents')).rows[0].status,'activated');
   assert.equal((await s.db.query('SELECT count(*) AS n FROM roles_audit')).rows[0].n,1);
   assert.equal((await s.db.query('SELECT digest FROM roles_authority_head')).rows[0].digest,s.controllerDigest);
   assert.equal((await s.db.query('SELECT enabled FROM roles_read_source_bindings')).rows[0].enabled,true);
@@ -66,7 +67,7 @@ test('concurrent publication has one winner and audit failure rolls back every w
   await assert.rejects(r.activate());
   assert.equal((await r.db.query('SELECT revision FROM roles_read_capsule_head')).rows[0].revision,0);
   assert.equal((await r.db.query('SELECT count(*) AS n FROM roles_read_capsules')).rows[0].n,0);
-  assert.equal((await r.db.query('SELECT status FROM tld_proposals')).rows[0].status,'prepared');
+  assert.equal((await r.db.query('SELECT status FROM roles_read_publication_intents')).rows[0].status,'prepared');
   assert.deepEqual((await r.db.query('SELECT enabled,generation FROM public.roles_read_source_bindings')).rows[0],{enabled:false,generation:1});
  }finally {await r.db.close();}
 });
@@ -78,9 +79,9 @@ test('post-verification source/controller/watch/root or immutable proposal chang
   "UPDATE roles_read_sync_state SET root_configuration_digest=repeat('9',64)",
   "UPDATE roles_read_sync_state SET canonical_generation=canonical_generation+1",
   "UPDATE roles_read_sync_state SET health='unavailable'",
-  "UPDATE tld_proposals SET message=message||'changed'",
-  "UPDATE tld_proposals SET transaction_data=transaction_data||'{\"nonce\":81}'::jsonb",
-  "UPDATE tld_proposals SET status='activated'",
+  "UPDATE roles_read_publication_intents SET message=message||'changed'",
+  "UPDATE roles_read_publication_intents SET transaction_data=transaction_data||'{\"nonce\":81}'::jsonb",
+  "UPDATE roles_read_publication_intents SET status='activated'",
  ]) {
   const s=await setup();try {
    s.deps.verifyExecution=async()=>{await s.db.exec(query);return s.proof;};
@@ -112,8 +113,8 @@ test('revocation advances independent head, retires prior capsule and prevents a
 test('missing DB, missing tables and view-backed relations fail closed without provisioning',async()=>{
  assert.throws(()=>createReadAdmissionPublicationStore());
  const s=await setup();try {
-  await s.db.exec('DROP TABLE tld_proposals');await assert.rejects(s.store.readContext(s.f.proposal));
-  await s.db.exec('CREATE VIEW tld_proposals AS SELECT 1 AS id');await assert.rejects(s.store.readContext(s.f.proposal));
+  await s.db.exec('DROP TABLE roles_read_publication_intents');await assert.rejects(s.store.readContext(s.f.proposal));
+  await s.db.exec('CREATE VIEW roles_read_publication_intents AS SELECT 1 AS id');await assert.rejects(s.store.readContext(s.f.proposal));
  }finally {await s.db.close();}
 });
 
@@ -127,11 +128,11 @@ test('final locked SQL guard rejects a change after the last application snapsho
    }
    return s.db.query(sql,params);
   }};
-  const store=createReadAdmissionPublicationStore({db,capsule:s.capsule,readDependencies:s.readDependencies,readRootDependencies:s.readDependencies});
+  const store=createReadAdmissionPublicationStore({db,readNativeEntry:nativeFixtureEntry,capsule:s.capsule,readDependencies:s.readDependencies,readRootDependencies:s.readDependencies});
   await assert.rejects(()=>activateReadAdmissionCapsule(s.f.proposal,s.f.txHash,{...store,verifyExecution:async()=>s.proof}));
   assert(changed);assert.equal((await s.db.query('SELECT revision FROM roles_read_capsule_head')).rows[0].revision,0);
   assert.equal((await s.db.query('SELECT count(*) AS n FROM roles_read_capsules')).rows[0].n,0);
-  assert.equal((await s.db.query('SELECT status FROM tld_proposals')).rows[0].status,'prepared');
+  assert.equal((await s.db.query('SELECT status FROM roles_read_publication_intents')).rows[0].status,'prepared');
  }finally {await s.db.close();}
 });
 
@@ -142,7 +143,7 @@ test('independent evidence preserves original time and guard and rejects missing
   assert.equal(context.checkedAt,s.dependency.checkedAt);
   assert.deepEqual(context.chain,s.dependency.chain);
   assert.equal(context.publicationEvidence.dependency.guard,s.dependency.guard);
-  assert.throws(()=>createReadAdmissionPublicationStore({db:s.db,capsule:s.capsule}));
+  assert.throws(()=>createReadAdmissionPublicationStore({readNativeEntry:nativeFixtureEntry,db:s.db,capsule:s.capsule}));
   for(const mutate of [
    d=>d.verified=false,d=>d.checkedAt-=5001,d=>d.expiresAt=d.checkedAt,
    d=>d.expiresAt=d.checkedAt+5001,d=>d.chain.registry='0x'+'8'.repeat(40),
@@ -151,7 +152,7 @@ test('independent evidence preserves original time and guard and rejects missing
    d=>d.finalizedBlockHash='0x'+'8'.repeat(64),
   ]) {
    const d=structuredClone(s.dependency);mutate(d);
-   await assert.rejects(createReadAdmissionPublicationStore({db:s.db,capsule:s.capsule,readDependencies:async()=>d}).readContext(s.f.proposal));
+   await assert.rejects(createReadAdmissionPublicationStore({readNativeEntry:nativeFixtureEntry,db:s.db,capsule:s.capsule,readDependencies:async()=>d}).readContext(s.f.proposal));
   }
   assert.equal((await s.db.query('SELECT revision FROM public.roles_read_capsule_head')).rows[0].revision,0);
  }finally {await s.db.close();}
@@ -166,7 +167,7 @@ test('dependency change after proof and expiry at DB commit deny publication',as
  const r=await setup();try {
   // Stale evidence must not be re-dated, even if the application clock is held.
   const expired={...r.dependency,checkedAt:Date.now()-10000,expiresAt:Date.now()-5001};
-  const store=createReadAdmissionPublicationStore({db:r.db,capsule:r.capsule,readDependencies:async()=>expired,now:()=>expired.checkedAt+1});
+  const store=createReadAdmissionPublicationStore({readNativeEntry:nativeFixtureEntry,db:r.db,capsule:r.capsule,readDependencies:async()=>expired,now:()=>expired.checkedAt+1});
   await assert.rejects(()=>activateReadAdmissionCapsule(r.f.proposal,r.f.txHash,{...store,verifyExecution:async()=>r.proof},{now:()=>expired.checkedAt+1}));
   assert.equal((await r.db.query('SELECT revision FROM public.roles_read_capsule_head')).rows[0].revision,0);
  }finally {await r.db.close();}
@@ -177,13 +178,13 @@ test('public qualification resists search_path shadows and normalized Neon array
   await s.db.exec("CREATE SCHEMA shadow;CREATE TABLE shadow.roles_read_capsule_head AS SELECT * FROM public.roles_read_capsule_head;SET search_path=shadow,public");
   // Emulates the existing normalized/Neon result boundary without new connections.
   const db={query:async(text,params)=>(await s.db.query(text,params)).rows};
-  const store=createReadAdmissionPublicationStore({db,capsule:s.capsule,readDependencies:s.readDependencies,readRootDependencies:s.readDependencies});
+  const store=createReadAdmissionPublicationStore({db,readNativeEntry:nativeFixtureEntry,capsule:s.capsule,readDependencies:s.readDependencies,readRootDependencies:s.readDependencies});
   await activateReadAdmissionCapsule(s.f.proposal,s.f.txHash,{...store,verifyExecution:async()=>s.proof});
   assert.equal((await s.db.query('SELECT revision FROM public.roles_read_capsule_head')).rows[0].revision,1);
   assert.equal((await s.db.query('SELECT revision FROM shadow.roles_read_capsule_head')).rows[0].revision,0);
   const neon=()=>{throw Error('Only parameterized query is allowed');};
   neon.query=async(text,params,options)=>{assert.equal(options.fullResults,true);const r=await s.db.query(text,params);if(text.startsWith('SELECT c.*'))for(const row of r.rows)row.revision=String(row.revision);return r;};
-  const neonStore=createReadAdmissionPublicationStore({db:neon,capsule:s.capsule,readDependencies:s.readDependencies,readRootDependencies:s.readDependencies});
+  const neonStore=createReadAdmissionPublicationStore({readNativeEntry:nativeFixtureEntry,db:neon,capsule:s.capsule,readDependencies:s.readDependencies,readRootDependencies:s.readDependencies});
   assert.equal((await neonStore.reconcile(s.f.proposal,s.f.txHash)).revision,1);
  }finally {await s.db.close();}
 });
@@ -236,7 +237,7 @@ test('Root recovery survives unhealthy watch, paused/revoked expired source, exp
   const old=structuredClone(s.f.proposal),head=(await s.db.query('SELECT revision,digest,generation,status FROM public.roles_read_capsule_head')).rows[0];
   const recipe=readAdmissionCapsuleRecipe({capsule:{...s.capsule,revision:2,previousDigest:head.digest},expectedHead:head});
   const positive={...old,id:'8ebdb2dd-8b39-4815-a5d2-02bce9f343e3',message:recipe.message,digest:recipe.digest,payload:{kind:recipe.kind,document:recipe.document,expectedHead:head}};
-  await s.saveProposal(positive);await assert.rejects(()=>activateReadAdmissionCapsule(positive,s.f.txHash,s.deps));
+  await assert.rejects(()=>s.saveProposal(positive));await assert.rejects(()=>activateReadAdmissionCapsule(positive,s.f.txHash,s.deps));
   // The old capsule's expiry is not consulted for revocation. Simulate expiry in
   // the historical row only; no read permission can follow from this fixture.
   await s.db.query("UPDATE public.roles_read_capsules SET document=jsonb_set(document,'{expiresAt}',to_jsonb($1::text))",[new Date(Date.now()-1000).toISOString()]);
@@ -263,14 +264,14 @@ test('lost publication response reconciles immutable receipt without new proof, 
   let lost=false;
   const db={query:async(text,params)=>{
    const result=await s.db.query(text,params);
-   if(text.includes('UPDATE public.tld_proposals SET')&&!lost){lost=true;throw Error('Synthetic committed response loss');}
+   if(text.includes('SELECT public.roles_read_finalize_publication_intent(')&&!lost){lost=true;throw Error('Synthetic committed response loss');}
    return result;
   }};
-  const store=createReadAdmissionPublicationStore({db,capsule:s.capsule,readDependencies:s.readDependencies,readRootDependencies:s.readDependencies});
+  const store=createReadAdmissionPublicationStore({db,readNativeEntry:nativeFixtureEntry,capsule:s.capsule,readDependencies:s.readDependencies,readRootDependencies:s.readDependencies});
   await assert.rejects(()=>activateReadAdmissionCapsule(s.f.proposal,s.f.txHash,{...store,verifyExecution:async()=>s.proof}),/response loss/);
   assert(lost);
   const noCollection=()=>{throw Error('Historical receipt must not collect authority or sign');};
-  const recovery=createReadAdmissionPublicationStore({db:s.db,capsule:s.capsule,readDependencies:noCollection,now:()=>Date.now()+366*86400000});
+  const recovery=createReadAdmissionPublicationStore({readNativeEntry:nativeFixtureEntry,db:s.db,capsule:s.capsule,readDependencies:noCollection,now:()=>Date.now()+366*86400000});
   const recovered=await activateReadAdmissionCapsule(s.f.proposal,s.f.txHash,{...recovery,verifyExecution:noCollection});
   assert.equal(recovered.reconciled,true);assert.equal(recovered.status,'active');
   assert.equal((await s.db.query('SELECT count(*) AS n FROM public.roles_audit')).rows[0].n,1);
