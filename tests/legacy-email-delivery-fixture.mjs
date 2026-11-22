@@ -8,10 +8,11 @@ import {ROOT} from '../lib/policy.mjs';
 import {createReadAdmissionPublicationStore} from '../lib/read-admission-capsule-store.mjs';
 import {activateReadAdmissionCapsule,readAdmissionCapsuleRecipe,readAdmissionRevocationRecipe} from '../lib/read-admission-capsule.mjs';
 import {verifyRecordedCapsuleExecution} from '../lib/read-admission-capsule-proof.mjs';
-async function setupV2() {
+export async function setupV2() {
  const db=new PGlite(),f=fixture();
  await db.exec(await readFile(new URL('./fixtures/read-admission-mirror.sql',import.meta.url),'utf8'));
  await db.exec(await readFile(new URL('./fixtures/read-admission-publication-prerequisites.sql',import.meta.url),'utf8'));
+ await db.exec(await readFile(new URL('./fixtures/read-admission-controller-lock.sql',import.meta.url),'utf8'));
  const policy={revision:30,expiresAt:'9999-12-31T23:59:59.999Z',version:1};
  const controllerDigest=createHash('sha256').update('Bittrees Roles policy approval v1\n'+canonical(policy)).digest('hex');
  const capsule=structuredClone(f.proposal.payload.document);

@@ -1,3 +1,5 @@
+import {readAssuranceHttp} from '../lib/read-assurance-http.mjs';
+import {readAssuranceConfigured,isReadAssuranceKind} from '../lib/read-assurance-runtime.mjs';
 import {projectRolePackageStatus, verifyProjectRoleExecution} from '../lib/project-role-review.mjs';
 import {observeProject} from '../lib/project-observations.mjs';
 import {projectSafeDirectory} from '../lib/project-directory.mjs';
@@ -28,10 +30,12 @@ const origin=()=>process.env.APP_ORIGIN||'https://tld.bittrees.org',hash=v=>crea
 const cookie=(req,name)=>String(req.headers.cookie||'').split(';').map(v=>v.trim()).find(v=>v.startsWith(name+'='))?.slice(name.length+1)||'';
 const setCookie=(res,name,value,age)=>res.setHeader('Set-Cookie',`${name}=${value}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${age}`);
 export default async function handler(req,res){
+ const startedAt=Date.now();
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
  const send=(code,value)=>res.status(code).json(JSON.parse(JSON.stringify(value,(_,v)=>typeof v==='bigint'?v.toString():v)));
  try{
  const route=new URL(req.url,origin()).pathname.replace(/^\/api\/?/,'');
+ if(route.startsWith('controller/read-assurance/')&&process.env.TLD_READ_ASSURANCE_ADMIN_ENABLED!=='1')return send(404,{error:'Not found'});
  if(route==='shared-roles-health'&&req.method==='GET')return send(200,{protocol:'bittrees-roles-ecosystem-v1',project:'tld',configured:!!process.env.ROLES_ECOSYSTEM_REQUEST_PRIVATE_KEY&&!!process.env.ROLES_ECOSYSTEM_DECISION_PUBLIC_KEY});
  if(route==='health'&&req.method==='GET')return send(200,{ok:true,site:'tld.bittrees.org',controller:'bittrees.eth',scope:'controller-signed-connected-policy',safeDashboard:true,projectRolePackage:projectRolePackageStatus(),mcp:{endpoint:"/api/mcp",mode:"authenticated-preparation-only",safeApprovalRequired:true}});
  if(route==='mcp')return mcpHttp(req,res,{sql:process.env.DATABASE_URL?neon(process.env.DATABASE_URL):null,origin:origin()});
@@ -82,8 +86,9 @@ export default async function handler(req,res){
  setCookie(res,'__Host-tld',sid,28800);return send(200,{ok:true});
  }
  if(route==='auth/logout'&&req.method==='POST'){await sql`DELETE FROM tld_sessions WHERE hash=${hash(cookie(req,'__Host-tld'))}`;setCookie(res,'__Host-tld','',0);suppressSso(res,origin(),'bt-sso-tld');return send(200,{ok:true});}
- const [session]=await sql`SELECT principal FROM tld_sessions WHERE hash=${hash(cookie(req,'__Host-tld'))} AND expires_at>now()`;
+ const [session]=await sql`SELECT principal,authenticated_at FROM tld_sessions WHERE hash=${hash(cookie(req,'__Host-tld'))} AND expires_at>now()`;
  if(!session)throw fail('Connect and sign in to access the workspace.',401);
+ if(route.startsWith('controller/read-assurance/')){const result=await readAssuranceHttp(route,{method:req.method,body,session,startedAt});return send(result.status,result.body);}
  const [state]=await sql`SELECT revision,document FROM tld_state WHERE singleton=true`;
  if(session.principal===ROOT)await verifyRoot();
  const sources=await membershipSources(),member=memberships(session.principal,sources),access=await accessFor(sql,state.document,session.principal,member);
@@ -126,7 +131,7 @@ export default async function handler(req,res){
  if(route==='capital/submit'&&req.method==='POST')return send(200,await submitCapital(body,session.principal));
  if(route==='controller'&&req.method==='GET'){
  const proposals=await sql`SELECT id,actor,payload,message,digest,safe_tx_hash,transaction_data,status,proof,created_at FROM tld_proposals ORDER BY created_at DESC LIMIT 50`;
- const current=await authorityState(sql);return send(200,{current,template:await defaultPolicy(sql),administrationBoundaries,projectRolePackage:projectRolePackageStatus(),proposals:proposals.map(p=>({...p,...proposalLifecycle(p,{head:current,workspace:state})}))});
+ const current=await authorityState(sql);return send(200,{current,template:await defaultPolicy(sql),administrationBoundaries,projectRolePackage:projectRolePackageStatus(),readAssuranceEnabled:session.principal===ROOT&&readAssuranceConfigured(),proposals:proposals.filter(p=>!isReadAssuranceKind(p.payload?.kind)).map(p=>({...p,...proposalLifecycle(p,{head:current,workspace:state})}))});
  }
  if(route==='controller/project-roles/verify'&&req.method==='POST'){
   if(!access.manage)throw fail('Controller administration access required',403);

@@ -1,3 +1,4 @@
+import {narrowReadApprover} from '../tests/narrow-read-approver-fixture.mjs';
 // Fixture-only publication compatibility check with an existing local Roles repo.
 import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
@@ -11,7 +12,7 @@ import {ROOT} from '../lib/policy.mjs';
 export async function exercisePublicationFixture(api) {
  const db=new PGlite(),f=await wholeOperationFixture(api,{wrapped:true});let collections=0;
  try {
-  for(const path of ['read-admission-publication-prerequisites.sql','read-admission-mirror.sql','legacy-email-delivery.sql'])
+  for(const path of ['read-admission-publication-prerequisites.sql','read-admission-controller-lock.sql','read-admission-mirror.sql','legacy-email-delivery.sql'])
    await db.exec(await readFile(new URL('../tests/fixtures/'+path,import.meta.url),'utf8'));
   const c=f.capsule,digest=api.digest(c),safeHash='0x'+'7'.repeat(64),message=api.capsuleMessage(c);
   const approval={kind:'read-admission-capsule',digest,document:c,message,safeTxHash:safeHash,
@@ -28,6 +29,7 @@ export async function exercisePublicationFixture(api) {
   await db.query('INSERT INTO public.tld_proposals(id,actor,payload,message,digest,safe_tx_hash,transaction_data) VALUES($1,$2,$3,$4,$5,$6,$7)',
    [p.id,ROOT,JSON.stringify(p.payload),p.message,p.digest,p.safe_tx_hash,JSON.stringify(p.transaction_data)]);
   const before={head:(await db.query('SELECT * FROM public.roles_read_capsule_head')).rows,source:(await db.query('SELECT * FROM public.roles_read_source_bindings')).rows};
+  await narrowReadApprover(db);
   const options={db,proposal:p,transactionHash:f.transactionHash,transport:f.base,readRootConfiguration:f.readRootConfiguration,
    collectDependencies:async({transport,now})=>{collections++;return api.collect({...f.options,transport,now});}};
   const result=await activateLegacyEmailDeliveryOperation(options),usage=f.base.usage();
@@ -36,7 +38,7 @@ export async function exercisePublicationFixture(api) {
   assert.deepEqual((await db.query('SELECT * FROM public.roles_read_source_bindings')).rows,before.source);
   const receipt=await activateLegacyEmailDeliveryOperation({...options,collectDependencies:()=>{throw Error('Reconciliation must not collect');}});
   assert.equal(receipt.reconciled,true);assert.equal(f.base.usage().calls,usage.calls);
-  return {status:result.status,calls:usage.calls,bytes:usage.bytes,collections,reconciled:receipt.reconciled,sharedStateUnchanged:true};
+  return {status:result.status,calls:usage.calls,bytes:usage.bytes,collections,reconciled:receipt.reconciled,sharedStateUnchanged:true,restrictedRole:true};
  }finally{f.transport.close();await db.close();}
 }
 

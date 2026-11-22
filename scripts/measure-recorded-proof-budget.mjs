@@ -12,6 +12,12 @@ export async function recordedFixtureApi(rolesRepo) {
   readRegistry:reader.readSiteAuthority,registryAbi:reader.abi,deployment:reader.deployment,siteManifest:manifest.siteManifest,manifestDigest:manifest.manifestDigest,
   bgovImplementation:bgov.IMPLEMENTATION,digest:model.readAdmissionDigest,capsuleMessage:shared.readAdmissionCapsuleMessage,readRootClosure:root.readRootClosure,
   prepareReview:prepare.prepareLegacyEmailDeliveryReview};
+ const bootstrap=await load('lib/read-admission-bootstrap.mjs');
+ const {readFile}=await import('node:fs/promises');
+ api.collectBootstrap=bootstrap.collectReadAdmissionBootstrap;api.initializeBootstrap=bootstrap.initializeReadAdmissionBootstrap;
+ api.collectCapsule=dependencies.collectReadAdmissionDependencies;api.collectRoot=dependencies.collectReadAdmissionRootDependencies;
+ api.rootReview={version:root.RECORDED_ROOT_MODE,...root.RECORDED_ROOT_PINS};
+ api.contributorArtifact=JSON.parse(await readFile(resolve(rolesRepo,'tests/fixtures/read-admission-contributor-code.json'),'utf8'));
  return api;
 }
 export async function measureRecordedProofBudget(rolesRepo) {

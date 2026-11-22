@@ -12,19 +12,19 @@ const extra=parseAbi(['function VERSION() view returns(string)','function getOwn
  'function signedMessages(bytes32) view returns(uint256)','function isValidSignature(bytes32,bytes) view returns(bytes4)',
  'function policyEpoch() view returns(uint64)','function owner() view returns(address)',
  'function owner(bytes32) view returns(address)','function resolver(bytes32) view returns(address)','function addr(bytes32) view returns(address)',
- 'function getData(uint256) view returns(address,uint32,uint64)']);
-export async function wholeOperationFixture(api,{cache=false,wrapped=false}={}) {
+ 'function getData(uint256) view returns(address,uint32,uint64)','function rootAuthority() view returns(address)']);
+export async function wholeOperationFixture(api,{cache=false,wrapped=false,mode='supplement'}={}) {
  const r=await api.readFixture(),f=fixture(),now=Date.now(),release={...api.deployment,runtimeCodeHash:keccak256('0x6000'),implementationCodeHash:keccak256('0x6001'),proxyAdminCodeHash:keccak256('0x6002')};
  const capsule={...r.capsule,chain:{...r.capsule.chain,rootConfigurationDigest:f.deps.expectedRootConfigurationDigest}};
  const review={version:RECORDED_MESSAGE_MODE,...f.review},packet=api.prepareReview({capsule,digest:api.digest(capsule),rootReview:review,rootConfiguration:f.configuration},{now});
- const recipe=legacyEmailDeliveryRecipe({policy:packet.policy,expectedHead:packet.expectedHeadCandidate},{now});
+ const recipe=mode==='capsule'?{kind:'read-admission-capsule',document:capsule,digest:api.digest(capsule),message:api.capsuleMessage(capsule),expectedHead:packet.expectedHeadCandidate}:legacyEmailDeliveryRecipe({policy:packet.policy,expectedHead:packet.expectedHeadCandidate},{now});
  Object.assign(f.proposal,{message:recipe.message,digest:recipe.digest,payload:{kind:recipe.kind,document:recipe.document,expectedHead:recipe.expectedHead}});f.bind();
  const final=BigInt(release.deploymentBlock)+300n,latest=final+1n,execution=final-10n;
  const hash=n=>'0x'+n.toString(16).padStart(64,'0'),zero='0x'+'0'.repeat(40),resolver='0x'+'9'.repeat(40);
  const expectedMessages=new Set([recordedSafeMessageHash(api.capsuleMessage(capsule)).hash,recordedSafeMessageHash(packet.message).hash]);
  const personalHashes=new Set([recordedSafeMessageHash(api.capsuleMessage(capsule)).personalHash,recordedSafeMessageHash(packet.message).personalHash]);
  const abi=[...api.registryAbi,...extra],manifest=api.siteManifest('insights'),counts={};
- const code=new Map(f.codes);for(const [address,value] of [[release.address,'0x6000'],[release.implementation,'0x6001'],[release.proxyAdmin,'0x6002']])code.set(address.toLowerCase(),value);
+ const code=new Map(f.codes);if(api.contributorArtifact)code.set(api.contributorArtifact.contract.toLowerCase(),api.contributorArtifact.code);for(const [address,value] of [[release.address,'0x6000'],[release.implementation,'0x6001'],[release.proxyAdmin,'0x6002']])code.set(address.toLowerCase(),value);
  const receipt=deployment=>{
   const n=deployment?BigInt(release.deploymentBlock):execution;
   const logs=deployment?[{address:ROOT,topics:['0x442e715f626346e8c54381002da614f62bee8d27386535b2521ec8540898556e'],data:'0x'}]:f.receipt.logs;
@@ -42,6 +42,7 @@ export async function wholeOperationFixture(api,{cache=false,wrapped=false}={}) 
   }else if(q.method==='eth_getTransactionReceipt')result=receipt(p[0].toLowerCase()===release.transactionHash.toLowerCase());
   else if(q.method==='eth_getTransactionByHash')result={...f.transaction,blockNumber:toHex(execution),blockHash:hash(execution),
    value:'0x0',nonce:'0x0',gas:'0x100000',gasPrice:'0x1',transactionIndex:'0x0',from:f.owners[0],type:'0x0',v:'0x1b',r:'0x1',s:'0x1'};
+  else if(q.method==='eth_getLogs')result=[];
   else if(q.method==='eth_getCode')result=code.get(p[0].toLowerCase())??'0x';
   else if(q.method==='eth_getStorageAt'){
    if(p[0].toLowerCase()===ROOT)result=await f.client.getStorageAt({slot:p[1]});
@@ -51,6 +52,7 @@ export async function wholeOperationFixture(api,{cache=false,wrapped=false}={}) 
    if(address===ENS_REGISTRY.toLowerCase())value=name==='resolver'?resolver:wrapped?NAME_WRAPPER:ROOT;
    else if(address===resolver)value=ROOT;
    else if(address===NAME_WRAPPER.toLowerCase())value=[ROOT,0,18446744073709551615n];
+   else if(name==='rootAuthority')value=ROOT;
    else if(address===ROOT){
     if(name==='signedMessages')value=expectedMessages.has(d.args[0])?1n:0n;
     else if(name==='isValidSignature')value=personalHashes.has(d.args[0])&&d.args[1]==='0x'?'0x1626ba7e':'0xffffffff';

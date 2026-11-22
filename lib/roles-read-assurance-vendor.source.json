@@ -1,0 +1,377 @@
+{
+  "repository": "Bittrees-Technology/roles",
+  "commit": "eba1a21bbab603b7921958b200632cdbab184d49",
+  "dirty": false,
+  "sourceTreeDigest": "4827d8878ddd5d0692c51bf82087b391f214a81dd8305286e4eff9c47ed1e63e",
+  "bundleSha256": "ebe14674b65a71cbd5fa208635a631a2e9c061c12dd2da1735360508da392905",
+  "inputs": [
+    {
+      "path": "adapters/ecosystem-client.mjs",
+      "sha256": "a324414497ca04d812d8496064b8a2aa5e9b240586833c93ba6cdd8448c44cc2",
+      "bytes": 1754
+    },
+    {
+      "path": "lib/assignments.mjs",
+      "sha256": "7e7124ade190c56cba1d599118e2ae1083aac795cd3da527642609e73c3a7008",
+      "bytes": 19051
+    },
+    {
+      "path": "lib/authority.mjs",
+      "sha256": "6c338faa95550c7ef32e69d53fef13d7ac96e459096cb6bc4b47b89408addda6",
+      "bytes": 8206
+    },
+    {
+      "path": "lib/bgov-rpc.mjs",
+      "sha256": "ca3ff826fb3e2c3e55ab056f0abcc142200c101e40baec977123617fd1e6e8b7",
+      "bytes": 4153
+    },
+    {
+      "path": "lib/bgov.mjs",
+      "sha256": "ff41766211659de93cb0215ea9f805cf10806a31ce63867aa6640722a2868935",
+      "bytes": 7712
+    },
+    {
+      "path": "lib/central-role-feeds.mjs",
+      "sha256": "19c230d19949df0a1c92d4a259b6f91f3221e384408664c8d96985f39c0a9038",
+      "bytes": 4964
+    },
+    {
+      "path": "lib/contributor-eligibility.mjs",
+      "sha256": "9d822b623b660538062d989b452d0407c5758cdccb93be6ea5ae895e3b29316e",
+      "bytes": 5726
+    },
+    {
+      "path": "lib/contributor-profile.mjs",
+      "sha256": "80c8e14e2dff9263212897262ab425114b59b125266aba0071deec8b13a32584",
+      "bytes": 4046
+    },
+    {
+      "path": "lib/ecosystem-authority.mjs",
+      "sha256": "1d1b68fce007e53def54c4b8126b77a810a6aa5bef92b5fdfe4f4c5fcd34818d",
+      "bytes": 19949
+    },
+    {
+      "path": "lib/external-roles.mjs",
+      "sha256": "207eeaff790da5d3704ad2a97a2bf513ace5ac099fc882426d916bd7e5bc5008",
+      "bytes": 7149
+    },
+    {
+      "path": "lib/legacy-email-delivery.mjs",
+      "sha256": "0602efe086072f6cafa04dbca50f23cc1711b30b779f341dd281d00e2cb20dd6",
+      "bytes": 7147
+    },
+    {
+      "path": "lib/nftfactory-roles.mjs",
+      "sha256": "60767c3d8bcae85cee4ac252dd83903da05606f4db8304815c580b8863343c4b",
+      "bytes": 4654
+    },
+    {
+      "path": "lib/observation-history.mjs",
+      "sha256": "e87c9905a4dcf4ce3256877e78247590e011122713ca23921a779980f644b88c",
+      "bytes": 1871
+    },
+    {
+      "path": "lib/partnership-schema.mjs",
+      "sha256": "d55cca10a8dcd30532f81061fd6cc779ced74b9f806725e4beefdc26a5bc8507",
+      "bytes": 1570
+    },
+    {
+      "path": "lib/permission-report.mjs",
+      "sha256": "bb04ac90e625f6299944c5b88afe4478e4d8ff8b7e372892afa89caa9a366920",
+      "bytes": 4837
+    },
+    {
+      "path": "lib/policy.mjs",
+      "sha256": "7c1b39d1023ec553dcccf838cf02fed73ba873ae92d3857ab9e322639aaaa7b4",
+      "bytes": 7003
+    },
+    {
+      "path": "lib/profiles.mjs",
+      "sha256": "4e405c043fdf382b5a8de31f6e31aec29c23519a44e905f335223d9eda2e0eb9",
+      "bytes": 5513
+    },
+    {
+      "path": "lib/project-role-administration.mjs",
+      "sha256": "c692b31855c332669f98b240991c7a849665d33e6d927220dae170980bfc4f5c",
+      "bytes": 6547
+    },
+    {
+      "path": "lib/read-admission-bootstrap.mjs",
+      "sha256": "c76970caf0865c20c65396a425b2e03ee378c99c05afc45c73bca363057147f5",
+      "bytes": 8888
+    },
+    {
+      "path": "lib/read-admission-database.mjs",
+      "sha256": "f7bb9be7c7f091a5999b9455b6814dc1457036363b709e24788790f3533211fb",
+      "bytes": 10534
+    },
+    {
+      "path": "lib/read-admission-dependencies.mjs",
+      "sha256": "8dd4ef795fe9c29f49b3f8e504f267dec567980167d514a1ee38f9b266eb454e",
+      "bytes": 6594
+    },
+    {
+      "path": "lib/read-admission-model.mjs",
+      "sha256": "4bf557272bc66015147ee8c83aa701f5e9c453ab84c77034e0f598735704d3c3",
+      "bytes": 12989
+    },
+    {
+      "path": "lib/read-admission-root.mjs",
+      "sha256": "dc71ff0d8b9cd86b605b1fd78430807f473d559f7d55a5557781d5d5dd06009c",
+      "bytes": 6956
+    },
+    {
+      "path": "lib/read-admission-transport.mjs",
+      "sha256": "75cc445af336da570c69441a197bbb4cd1655882e2326e0ec113c469a6439878",
+      "bytes": 3526
+    },
+    {
+      "path": "lib/read-admission-watch.mjs",
+      "sha256": "8f114facda11e10b89e8469247bf0a836b3e945c72194faf61678edc05e30795",
+      "bytes": 5423
+    },
+    {
+      "path": "lib/research-credentials.mjs",
+      "sha256": "a2143f24e8cc71461c96fe9cb3c528f558a55639831f4072a9ac0f7661330445",
+      "bytes": 11331
+    },
+    {
+      "path": "lib/research-rpc.mjs",
+      "sha256": "c7cd08b21b512feaf1f0ee00ea542173c91c8f9522db9fd672a2457579532469",
+      "bytes": 5311
+    },
+    {
+      "path": "lib/research/credentials-abi.json",
+      "sha256": "6ba69a99818e9d5a0464e903c76344b38518acbac8e3fac09cd888b9eb9090b3",
+      "bytes": 23314
+    },
+    {
+      "path": "lib/research/deployment.json",
+      "sha256": "4fc93ad9a370928f98d155636a14f4f1d21b3c3e740a87096f6ac85fb70cd711",
+      "bytes": 1597
+    },
+    {
+      "path": "lib/research/membership-abi.json",
+      "sha256": "d26d0005569cfc040040dc4b7f6f3363c0492efb1530f32e8a3e409a59495239",
+      "bytes": 29500
+    },
+    {
+      "path": "lib/role-administration.mjs",
+      "sha256": "2e119b21ce1ae41f33742280a6cccd2096578f58d01cd811247dfb32ec567c1c",
+      "bytes": 15496
+    },
+    {
+      "path": "lib/role-catalog.mjs",
+      "sha256": "8930287182dc6c5eaea3a79f1a39b2d19988d3856a0d624977d3c5b305c7bb05",
+      "bytes": 8200
+    },
+    {
+      "path": "lib/role-definitions.mjs",
+      "sha256": "e8accd81283c8237dd106758d03d9785c3a1cc5d532e7ef98d38e4e950546e2f",
+      "bytes": 6687
+    },
+    {
+      "path": "lib/security.mjs",
+      "sha256": "433389488d60b3491c4f749478098c86e50a104903d0b4a6c0854ce1005bcd8a",
+      "bytes": 1391
+    },
+    {
+      "path": "lib/site-authority/block-read-cache.mjs",
+      "sha256": "bfc66e8033b6cedf3dd7e63bad0a626660856cb5597356c09d7468695b676d22",
+      "bytes": 2961
+    },
+    {
+      "path": "lib/site-authority/deployment-receipt.mjs",
+      "sha256": "2cbcd3f8fa1a157cdc4705a20a9555c6ccdfa3f977009e8928c506ff2503ad84",
+      "bytes": 3984
+    },
+    {
+      "path": "lib/site-authority/deployment-receipt.pinned.mjs",
+      "sha256": "e3b3e8350e107e814132b3beb2455aa3bcb7f2801b576c7394d861bc8ed5a977",
+      "bytes": 6879
+    },
+    {
+      "path": "lib/site-authority/deployment.json",
+      "sha256": "81b0b139aeaecd53813bf98d475771cfa51ba0adf5e245fcc02e843e3c97309d",
+      "bytes": 1358
+    },
+    {
+      "path": "lib/site-authority/manifest.mjs",
+      "sha256": "b8d421203fae7b49dc07ce231cdfc4f602076ad0bc14d18f0dfca00410b3c847",
+      "bytes": 2698
+    },
+    {
+      "path": "lib/site-authority/project-mapping.mjs",
+      "sha256": "55da20ce0139d96b2a5444b2eb4b070ec567755e74186588a0fbf6738f222635",
+      "bytes": 2686
+    },
+    {
+      "path": "lib/site-authority/public-observation.mjs",
+      "sha256": "9bafd950ddb0648118ce94347aea8fbc031a940b2b15b98f45527e02551ccda3",
+      "bytes": 2841
+    },
+    {
+      "path": "lib/site-authority/reader.mjs",
+      "sha256": "9e31df486238b20b2093c3356c98b6f1f2a8cdf25d82926c0cc17e1776c7a04a",
+      "bytes": 17002
+    },
+    {
+      "path": "lib/site-authority/registry-read-batch.mjs",
+      "sha256": "00d84cc349c94003e3f1b2bc9a29d5202ae7bd393ff0e91a5a7b03b782ea41b6",
+      "bytes": 225
+    },
+    {
+      "path": "lib/site-authority/role-feed.mjs",
+      "sha256": "8f13cceb42ce98cd2fd2cb0d47bb8005457d4751d3ecc1f1c5d60018719553ea",
+      "bytes": 11922
+    },
+    {
+      "path": "lib/subject-feed.mjs",
+      "sha256": "0de67f7c9ba53c752ed52482588e1f096d6ddeaf0545b512d1db98c235387d6a",
+      "bytes": 2592
+    },
+    {
+      "path": "lib/workflow-access.mjs",
+      "sha256": "1db559da2053e2f2fe4e12a50ec1f7b8b5161b58de559fa2b16a263e96d4f3eb",
+      "bytes": 8935
+    },
+    {
+      "path": "lib/workflow-role-metadata.mjs",
+      "sha256": "e598bfec8d1bdbc6243d3c73b86880ad966c6e041c4c5f2243443f6651a933d2",
+      "bytes": 738
+    },
+    {
+      "path": "shared/administration-model.mjs",
+      "sha256": "86703a1ece341f3c562eebe83ee1ce1870cf08b758a5412adcf8458d6ed5a46e",
+      "bytes": 1986
+    },
+    {
+      "path": "shared/contributor-chain.mjs",
+      "sha256": "d24e943639e61d01eb19a9a6fed2930b66418bd282dca62fb7aaf3f1ef05a1bb",
+      "bytes": 3632
+    },
+    {
+      "path": "shared/contributor-profile.mjs",
+      "sha256": "aeead8348eedb9e416e45cb8e738f7311d148fd8466c6b5e3aa67dc9d08fb3c7",
+      "bytes": 980
+    },
+    {
+      "path": "shared/ecosystem-authority.mjs",
+      "sha256": "eb861d58e64aae5998a07fef5a60c5374567997c680eea354e8047434cc73567",
+      "bytes": 7177
+    },
+    {
+      "path": "shared/kioski-email-admin.mjs",
+      "sha256": "411a273f4c33392b3929f529be95a2795a7452afc10d37268555d0c64bc36883",
+      "bytes": 666
+    },
+    {
+      "path": "shared/mcp-authority.mjs",
+      "sha256": "cd98f7f08f3d26816f4f53ff284c1d5be0bb2d23fdc5849efb9ec0e4f4673a9d",
+      "bytes": 3057
+    },
+    {
+      "path": "shared/mcp-lease.mjs",
+      "sha256": "de82ca04471806b45995cf7a4c1cacbed9431a7f00ff07ca6f5b5d2b412d04e5",
+      "bytes": 4554
+    },
+    {
+      "path": "shared/policy-expiry.mjs",
+      "sha256": "ad1d1345ef730eac82ff5edd3e09c76c67e860b37f26c6eb13563e4cbe43deae",
+      "bytes": 789
+    },
+    {
+      "path": "shared/read-admission.mjs",
+      "sha256": "e066cf29234577686052a02ade39acda38c042d95dad6f68d4dc98cf20df7ae7",
+      "bytes": 6072
+    },
+    {
+      "path": "shared/read-email-candidate.mjs",
+      "sha256": "7f97aaf734ba4f43013a575c51381f109f58c6b86602148fb27040d7ccdf0cc5",
+      "bytes": 2640
+    },
+    {
+      "path": "shared/role-catalog-policy-v3.json",
+      "sha256": "69ef61ce84bb2ca16058456200a46fc5f6d2a24eee6d6c679b1abe2844c3d131",
+      "bytes": 15848
+    },
+    {
+      "path": "shared/role-catalog-policy-v4.json",
+      "sha256": "af984459955b13a6d3cdc994517016f919523d303ba9b8c2581571abf6bc8e5f",
+      "bytes": 17843
+    },
+    {
+      "path": "shared/role-catalog-policy-v5.json",
+      "sha256": "33e6fdb068000ff38f1e1d1cc585e2605a2d73899083104aa10b0dda1d386980",
+      "bytes": 18989
+    },
+    {
+      "path": "shared/role-catalog-policy-v6.json",
+      "sha256": "9b7370e85276470437478da28444f0c95435a5f8bd5d144f76142c109989f614",
+      "bytes": 19477
+    },
+    {
+      "path": "shared/signed-action.mjs",
+      "sha256": "880637ce1d55ac606562c42843e6fca8ab90e96583381a2d3409c670ba8b1088",
+      "bytes": 684
+    }
+  ],
+  "exports": [
+    "collectReadAdmissionDependencies",
+    "collectReadAdmissionRootDependencies",
+    "collectLegacyEmailDeliveryDependencies",
+    "collectReadAdmissionBootstrap",
+    "initializeReadAdmissionBootstrap",
+    "createReadAdmissionTransport",
+    "readRootClosure",
+    "RECORDED_ROOT_MODE",
+    "RECORDED_ROOT_PINS",
+    "READ_WATCH_DIGEST",
+    "readWatchDescriptor"
+  ],
+  "externalImports": [
+    "node:crypto",
+    "node:crypto",
+    "node:crypto",
+    "node:crypto",
+    "node:crypto",
+    "viem",
+    "viem",
+    "viem",
+    "viem",
+    "viem",
+    "viem",
+    "viem",
+    "viem",
+    "viem",
+    "viem",
+    "viem",
+    "viem",
+    "viem",
+    "viem",
+    "viem",
+    "viem",
+    "viem",
+    "viem",
+    "viem/chains",
+    "viem/chains",
+    "viem/chains",
+    "viem/chains",
+    "viem/chains",
+    "viem/chains",
+    "viem/chains",
+    "zod",
+    "zod",
+    "zod",
+    "zod",
+    "zod",
+    "zod",
+    "zod",
+    "zod",
+    "zod",
+    "zod",
+    "zod",
+    "zod",
+    "zod"
+  ]
+}
