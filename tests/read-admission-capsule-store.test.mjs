@@ -30,10 +30,14 @@ async function setup() {
    [p.id,ROOT,JSON.stringify(p.payload),p.message,p.digest,p.safe_tx_hash,JSON.stringify(p.transaction_data)]);
  }
  await saveProposal(f.proposal);
- const store=createReadAdmissionPublicationStore({db,capsule});
+ const dependency={verified:true,checkedAt:Date.now(),expiresAt:Date.now()+4900,chain:structuredClone(capsule.chain),
+  latestBlock:'101',latestBlockHash:'0x'+'b'.repeat(64),finalizedBlock:'100',finalizedBlockHash:'0x'+'a'.repeat(64),
+  requiresRootApproval:true,eventContinuityVerified:false,guard:'7'.repeat(64)};
+ const readDependencies=async()=>dependency;
+ const store=createReadAdmissionPublicationStore({db,capsule,readDependencies});
  const deps={...store,verifyExecution:async()=>proof};
  const activate=()=>activateReadAdmissionCapsule(f.proposal,f.txHash,deps);
- return {db,f,store,deps,proof,capsule,activate,saveProposal,controllerDigest};
+ return {db,f,store,deps,proof,capsule,activate,saveProposal,controllerDigest,dependency,readDependencies};
 }
 
 test('real local publication atomically persists capsule, head, immutable proposal proof and audit',async()=>{
@@ -120,10 +124,75 @@ test('final locked SQL guard rejects a change after the last application snapsho
    }
    return s.db.query(sql,params);
   }};
-  const store=createReadAdmissionPublicationStore({db,capsule:s.capsule});
+  const store=createReadAdmissionPublicationStore({db,capsule:s.capsule,readDependencies:s.readDependencies});
   await assert.rejects(()=>activateReadAdmissionCapsule(s.f.proposal,s.f.txHash,{...store,verifyExecution:async()=>s.proof}));
   assert(changed);assert.equal((await s.db.query('SELECT revision FROM roles_read_capsule_head')).rows[0].revision,0);
   assert.equal((await s.db.query('SELECT count(*) AS n FROM roles_read_capsules')).rows[0].n,0);
   assert.equal((await s.db.query('SELECT status FROM tld_proposals')).rows[0].status,'prepared');
+ }finally {await s.db.close();}
+});
+
+
+test('independent evidence preserves original time and guard and rejects missing, stale or echoed chain facts',async()=>{
+ const s=await setup();try {
+  const context=await s.store.readContext();
+  assert.equal(context.checkedAt,s.dependency.checkedAt);
+  assert.deepEqual(context.chain,s.dependency.chain);
+  assert.equal(context.publicationEvidence.dependency.guard,s.dependency.guard);
+  assert.throws(()=>createReadAdmissionPublicationStore({db:s.db,capsule:s.capsule}));
+  for(const mutate of [
+   d=>d.verified=false,d=>d.checkedAt-=5001,d=>d.expiresAt=d.checkedAt,
+   d=>d.expiresAt=d.checkedAt+5001,d=>d.chain.registry='0x'+'8'.repeat(40),
+   d=>d.chain.deploymentDigest='8'.repeat(64),d=>d.chain.registryPolicyEpoch='25',
+   d=>d.chain.registryPolicyDigest='8'.repeat(64),d=>d.chain.rootConfigurationDigest='8'.repeat(64),
+   d=>d.finalizedBlockHash='0x'+'8'.repeat(64),
+  ]) {
+   const d=structuredClone(s.dependency);mutate(d);
+   await assert.rejects(createReadAdmissionPublicationStore({db:s.db,capsule:s.capsule,readDependencies:async()=>d}).readContext());
+  }
+  assert.equal((await s.db.query('SELECT revision FROM public.roles_read_capsule_head')).rows[0].revision,0);
+ }finally {await s.db.close();}
+});
+
+test('dependency change after proof and expiry at DB commit deny publication',async()=>{
+ const s=await setup();try {
+  s.deps.verifyExecution=async()=>{s.dependency.guard='8'.repeat(64);return s.proof;};
+  await assert.rejects(s.activate());
+  assert.equal((await s.db.query('SELECT revision FROM public.roles_read_capsule_head')).rows[0].revision,0);
+ }finally {await s.db.close();}
+ const r=await setup();try {
+  // Stale evidence must not be re-dated, even if the application clock is held.
+  const expired={...r.dependency,checkedAt:Date.now()-10000,expiresAt:Date.now()-5001};
+  const store=createReadAdmissionPublicationStore({db:r.db,capsule:r.capsule,readDependencies:async()=>expired,now:()=>expired.checkedAt+1});
+  await assert.rejects(()=>activateReadAdmissionCapsule(r.f.proposal,r.f.txHash,{...store,verifyExecution:async()=>r.proof},{now:()=>expired.checkedAt+1}));
+  assert.equal((await r.db.query('SELECT revision FROM public.roles_read_capsule_head')).rows[0].revision,0);
+ }finally {await r.db.close();}
+});
+
+test('public qualification resists search_path shadows and normalized Neon array results are supported',async()=>{
+ const s=await setup();try {
+  await s.db.exec("CREATE SCHEMA shadow;CREATE TABLE shadow.roles_read_capsule_head AS SELECT * FROM public.roles_read_capsule_head;SET search_path=shadow,public");
+  // Emulates the existing normalized/Neon result boundary without new connections.
+  const db={query:async(text,params)=>(await s.db.query(text,params)).rows};
+  const store=createReadAdmissionPublicationStore({db,capsule:s.capsule,readDependencies:s.readDependencies});
+  await activateReadAdmissionCapsule(s.f.proposal,s.f.txHash,{...store,verifyExecution:async()=>s.proof});
+  assert.equal((await s.db.query('SELECT revision FROM public.roles_read_capsule_head')).rows[0].revision,1);
+  assert.equal((await s.db.query('SELECT revision FROM shadow.roles_read_capsule_head')).rows[0].revision,0);
+  const neon=()=>{throw Error('Only parameterized query is allowed');};
+  neon.query=async(text,params,options)=>{assert.equal(options.fullResults,true);return s.db.query(text,params);};
+  const neonStore=createReadAdmissionPublicationStore({db:neon,capsule:s.capsule,readDependencies:s.readDependencies});
+  assert.equal((await neonStore.readContext()).capsuleHead.revision,1);
+ }finally {await s.db.close();}
+});
+
+
+test('fresh dependency collection does not manufacture healthy event continuity for a cold head',async()=>{
+ const s=await setup();try {
+  await s.db.exec("UPDATE public.roles_read_sync_state SET health='initializing',contiguous=false,dependencies_reviewed=false");
+  const context=await s.store.readContext();
+  assert.equal(context.publicationEvidence.dependency.eventContinuityVerified,false);
+  assert.equal(context.watch.health,'initializing');assert.equal(context.watch.contiguous,false);
+  await assert.rejects(s.activate());
+  assert.equal((await s.db.query('SELECT revision FROM public.roles_read_capsule_head')).rows[0].revision,0);
  }finally {await s.db.close();}
 });

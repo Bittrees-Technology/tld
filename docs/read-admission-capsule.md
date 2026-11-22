@@ -100,9 +100,13 @@ independent revocation and rejection of replay or generic proposal kinds.
 
 ## Dormant durable publication adapter
 
-`createReadAdmissionPublicationStore({db, capsule, now})` returns `readContext`
+`createReadAdmissionPublicationStore({db, capsule, readDependencies, now})` returns `readContext`
 and `compareAndSwapHead`. `db` must be an explicitly injected existing Roles
-handle supporting parameterized `query(sql, params)`. There is no connection,
+handle supporting parameterized `query(sql, params)`. Normalized `{rows}` and
+row-array results are accepted; callable Neon handles use `fullResults:true`.
+All persistent relations are explicitly in `public` and catalog lookups/functions
+are explicitly in `pg_catalog`; a mutable search path cannot select a shadow.
+There is no connection,
 resource provisioning or migration. Ordinary local tables are required; missing,
 view-backed or foreign relations fail closed. A deployment with cross-database
 read-only mirrors needs an independently approved co-located write boundary.
@@ -127,3 +131,32 @@ adapter does not retry or issue a replacement write. The production connection,
 permission review and recovery UI remain outstanding. Local tests establish
 SQL behavior with fixture signatures and code observations; they do not establish
 live owner approval, sponsorship or production readiness.
+
+## Fresh independent dependency boundary
+
+The mandatory trusted `readDependencies()` callback runs outside DB locks and
+returns the independently collected Roles dependency witness, not fields echoed
+from the candidate: `{verified, checkedAt, expiresAt, chain, latestBlock,
+latestBlockHash, finalizedBlock, finalizedBlockHash, ...}`. The approved binding
+must use `collectReadAdmissionDependencies` with actual current DB policy and the
+pinned transport/root review. Original `checkedAt`, expiry and every witness field
+(including an existing guard) are retained. The adapter never re-dates evidence.
+It requires a live lifetime no longer than five seconds, compares every actual
+chain field and canonical anchor with the candidate/current sync rows, and binds
+the full witness plus locked DB-row guard into the publication guard. Final SQL
+rechecks the same witness, age and expiry against the DB clock; approval storage
+retains that exact evidence reference. Changed or expired evidence fails closed.
+A collector that returns fresh dependencies does not establish healthy watch
+continuity or root approval. A cold or unhealthy cursor still blocks activation.
+No live collector call is authorized by a passing local fixture.
+
+The proof wrapper shares a per-proof exact-block cache with the reviewed root
+closure reader. It is discarded after the proof; canonical block rechecks always
+hit the underlying client. With the current reviewed closure reader its bound is
+`63 + 4N` underlying client calls for N owners and four distinct pinned blocks:
+71 for two owners, up to 127 for the supported maximum of 16. This includes chain,
+transaction/receipt, block reads, code/storage and contract calls. The separately
+injected `verifyRoot()` callback and fresh dependency collections before/after
+proof and at publication are additional. The whole publication's 128-call budget
+is NOT established by this per-proof count and remains a live-use hold. Tests measure the two-owner count and verify that canonical rechecks
+remain fresh. These counts do not establish provider billing or sponsorship.

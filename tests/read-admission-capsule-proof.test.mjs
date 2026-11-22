@@ -82,3 +82,25 @@ test('distinct revocation message also requires exact native recorded proof',asy
  Object.assign(f.proposal,{message:recipe.message,digest:recipe.digest,payload:{kind:recipe.kind,document:recipe.document,expectedHead:head}});f.bind();
  assert.equal((await verify(f)).mode,RECORDED_MESSAGE_MODE);
 });
+
+
+test('per-proof exact-block cache deduplicates collector reads without caching canonical rechecks',async()=>{
+ const f=fixture(),counts={code:0,storage:0,contract:0,block:0,chain:0,receipt:0,transaction:0};
+ for(const [method,name] of Object.entries({getCode:'code',getStorageAt:'storage',readContract:'contract',getBlock:'block',getChainId:'chain',getTransactionReceipt:'receipt',getTransaction:'transaction'})) {
+  const fn=f.client[method];f.client[method]=async q=>{counts[name]++;return fn(q);};
+ }
+ f.deps.readRootConfiguration=async(client,blockNumber)=>{
+  // Same reviewed collector lookups must share actual pinned observations.
+  await Promise.all([
+   ...[ROOT,f.review.singleton.address,f.review.handler.address,f.review.library.address,...f.owners].map(address=>client.getCode({address,blockNumber})),
+   ...['VERSION','getOwners','getThreshold'].map(functionName=>client.readContract({address:ROOT,functionName,args:[],blockNumber})),
+   client.readContract({address:ROOT,functionName:'getModulesPaginated',args:[sentinel,1n],blockNumber}),
+   ...['0x'+'0'.repeat(64),'0x6c9a6c4a39284e37ed1cf53d337577d14212a4870fb976a4366c693b939918d5','0x4a204f620c8c5ccdca3fd54d003badd85ba500436a431f0cbda4f558c93c34c8'].map(slot=>client.getStorageAt({address:ROOT,slot,blockNumber})),
+  ]);
+  return {configuration:f.configuration,digest:f.deps.expectedRootConfigurationDigest};
+ };
+ await verify(f);
+ assert.deepEqual(counts,{code:24,storage:12,contract:22,block:10,chain:1,receipt:1,transaction:1});
+ assert.equal(Object.values(counts).reduce((a,b)=>a+b,0),71);
+ assert.equal(f.blockReads.get(89n),2,'Canonical anchors must be freshly rechecked');
+});
