@@ -36,7 +36,7 @@ stored proposal.
 
 ## Required trusted adapters
 
-`readContext()` returns fresh verified controller and chain bindings, the current
+`readContext(storedProposal)` returns fresh verified controller and chain bindings, the current
 independent capsule head, reviewed healthy watch configuration, and a durable
 publication guard. Controller and chain objects must exactly match the capsule's
 pinned objects. The collector owns the primary/finalized evidence, exact root
@@ -85,7 +85,8 @@ protection must use the authoritative independent head on every decision.
 - Reviewed current controller/registry/deployment/root/watch pins, including the
   exact root configuration digest definition and collector receipts.
 - Durable guarded database publication, immutable proposal persistence and
-  response-loss reconciliation. The real adapter is locally tested but not connected to production.
+  production recovery integration. Local durable publication and receipt reconciliation
+  are implemented and tested but not connected to production.
 - Native authenticated preparation/review UI and a purpose-specific API.
 - Approved witness collection, alias/source/session expiry clamping, event
   completeness, revocation checks and runtime decision integration.
@@ -100,8 +101,9 @@ independent revocation and rejection of replay or generic proposal kinds.
 
 ## Dormant durable publication adapter
 
-`createReadAdmissionPublicationStore({db, capsule, readDependencies, now})` returns `readContext`
-and `compareAndSwapHead`. `db` must be an explicitly injected existing Roles
+`createReadAdmissionPublicationStore({db, capsule, readDependencies,
+readRootDependencies, now})` returns `readContext`, `compareAndSwapHead`, and
+`reconcile`. `capsule` is an optional positive-review pin, never a recovery policy. `db` must be an explicitly injected existing Roles
 handle supporting parameterized `query(sql, params)`. Normalized `{rows}` and
 row-array results are accepted; callable Neon handles use `fullResults:true`.
 All persistent relations are explicitly in `public` and catalog lookups/functions
@@ -124,10 +126,18 @@ independent head, saves an audit and marks the proposal activated in one atomic
 statement. Failure anywhere rolls back every write. Root revocation advances
 revision/generation, retires the preceding active record, and leaves a revoked
 head that runtime admission rejects. The global controller head, registry,
-appointments, source enable flag and grants are never written.
+appointments and role grants are never written. An approved activation enables
+the exact pinned read source and clears its revocation marker; approved revocation
+disables it and records revocation time. Both advance the source generation in
+the same transaction and preserve its existing expiry without extension.
 
-Lost-response recovery must reconcile the saved proposal id/digest/head; the
-adapter does not retry or issue a replacement write. The production connection,
+Lost-response recovery uses `reconcile(proposal, transactionHash)`: it compares
+the immutable saved id/payload/message/digest/Safe hash/transaction, persisted
+approval/proof and audit, then returns the durable receipt. The activation entry
+point invokes this before current service eligibility or expiry checks. It never
+collects another proof or retries the write. A newer or revoked head returns
+`status: superseded` for an old approval, preserving `appliedStatus` as historical
+information. A receipt does not establish current access. Production connection,
 permission review and recovery UI remain outstanding. Local tests establish
 SQL behavior with fixture signatures and code observations; they do not establish
 live owner approval, sponsorship or production readiness.
@@ -160,3 +170,26 @@ injected `verifyRoot()` callback and fresh dependency collections before/after
 proof and at publication are additional. The whole publication's 128-call budget
 is NOT established by this per-proof count and remains a live-use hold. Tests measure the two-owner count and verify that canonical rechecks
 remain fresh. These counts do not establish provider billing or sponsorship.
+
+## Negative Root recovery
+
+Operation mode comes from the immutable `public.tld_proposals` row. Caller flags
+cannot select recovery. A prepared revocation must target the exact current active
+independent head and advance its revision/generation. Its signed controller digest
+must match the current DB controller document, even when that document is expired.
+The separate mandatory trusted `readRootDependencies()` must independently establish
+current Root chain ID, address, configuration digest, canonical finalized/latest
+anchors and its original <=5-second observation lifetime. It has the same witness
+shape as the positive reader but its `chain` needs only `{chainId, root,
+rootConfigurationDigest}`. It must not depend on old NFT/member/service eligibility
+or a not-yet-approved message. The exact finalized native Root proof is still
+required. This reader never runs inside a DB lock.
+
+Recovery does not require the old capsule's expiry, parent/controller binding,
+watch health, continuity, enabled source, unrevoked source or source expiry.
+Missing watch/source rows are included as absent in the locked guard and do not
+block a negative action. Existing schema relations, current controller integrity,
+head/proposal identity, fresh Root proof and atomic audit remain mandatory.
+Positive activation retains all current policy, witness, watch, source-key and
+expiry requirements; a negative approval cannot reactivate anything. Workers
+cannot use either path to enable a source without its finalized Root approval.
