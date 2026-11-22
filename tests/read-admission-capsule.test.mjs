@@ -22,7 +22,7 @@ function fixture() {
   chain:{chainId:1,registry:'0x'+'2'.repeat(40),deploymentDigest:'3'.repeat(64),
    registryPolicyDigest:digest,registryPolicyEpoch:'24',root:ROOT,rootConfigurationDigest:'4'.repeat(64)},
   watch:{version:1,digest:'5'.repeat(64),mode:'address-wide-invalidation',fullReconcileMs:900000,maxEventLagMs:90000},
-  consumer:{project:'insights',audience:'insights.bittrees.org',purposes:['admission','read'],
+  consumer:{project:'insights',audience:'insights.bittrees.org',sourceKeyDigest:'8'.repeat(64),emailCodeEligibility:'disabled',purposes:['admission','read'],
    capabilities:['insights.dashboard.read','insights.analytics.read'],
    resource:'insights:current-nonarchived-products:analytics',eligibility:'registry-project-admin-or-superadmin-v1'},
   aliasAdmission:'verified-profile-read-only',mutationAuthority:'fresh-existing-proof-only',
@@ -171,4 +171,25 @@ test('root-approved revocation has a distinct message and monotonic head, denyin
  assert.equal(f.writes.length,2);
  const replacement={...f.capsule,revision:3,previousDigest:revoke.digest};
  assert.equal(readAdmissionCapsuleRecipe({capsule:replacement,expectedHead:f.context.capsuleHead},{now}).document.revision,3);
+});
+
+
+test('email delivery eligibility and source key are explicit signed scope, never implicit access',()=>{
+ const f=fixture();
+ for(const key of ['sourceKeyDigest','emailCodeEligibility']) {
+  const document=structuredClone(f.capsule);delete document.consumer[key];
+  assert.throws(()=>parseReadAdmissionCapsule(document,now));
+ }
+ const document=structuredClone(f.capsule);
+ document.consumer.emailCodeEligibility='verified-profile-candidate-only-v1';
+ const recipe=readAdmissionCapsuleRecipe({capsule:document,expectedHead:initial},{now});
+ assert.notEqual(recipe.digest,f.recipe.digest);
+ assert(recipe.message.includes('verified-profile-candidate-only-v1'));
+ assert.deepEqual(recipe.document.consumer.capabilities,f.recipe.document.consumer.capabilities);
+ assert.equal(recipe.document.grantsWalletAuthority,false);
+ assert.equal(recipe.document.grantsSigningAuthority,false);
+ document.consumer.emailCodeEligibility='grant-access';
+ assert.throws(()=>parseReadAdmissionCapsule(document,now));
+ document.consumer.emailCodeEligibility='disabled';document.chain.registryPolicyDigest='9'.repeat(64);
+ assert.throws(()=>parseReadAdmissionCapsule(document,now));
 });

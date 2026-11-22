@@ -2,8 +2,13 @@
 
 This local module implements a distinct proposal and activation contract. No API,
 database schema, environment setting, scheduler or production consumer imports it.
-The shared message and capsule schema were copied from Roles commit
-eecab336030cdf7583902f997a04b89f786d5965. Changes to that contract require parity review.
+The shared message and capsule parser match the Roles working contract reviewed
+on 22 November 2026. Changes require parity review. The consumer explicitly pins
+`sourceKeyDigest` and `emailCodeEligibility` (`disabled` or
+`verified-profile-candidate-only-v1`). The latter only permits a separate delivery
+eligibility check for an already verified profile email. It establishes neither
+email ownership nor access: native email verification and canonical admission
+remain required. No email preflight runtime is enabled by this module.
 
 ## Export contract
 

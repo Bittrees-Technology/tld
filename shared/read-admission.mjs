@@ -33,9 +33,9 @@ function validDecision(d){
     !d.capabilities.every(c=>READ_ADMISSION_CAPABILITIES.includes(c))||d.resource!==READ_ADMISSION_RESOURCE||
     !stamp(d.checkedAt)||!stamp(d.expiresAt)||d.requiresFreshMutation!==true)return false;
  const a=d.assurance;
- return ownKeys(a,['authoritySource','capsuleDigest','controllerDigest','watchDigest','subjectDigest','identityBindingDigest','generation',
+ return ownKeys(a,['authoritySource','capsuleDigest','controllerDigest','watchDigest','subjectDigest','identityBindingDigest','walletSampleDigest','requestContextDigest','generation',
   'verifiedAt','fullReconcileUntil','lastEventPollAt','watchHealthUntil','hardNotAfter','latestBlock','latestBlockHash','finalizedBlock','finalizedBlockHash'])&&
-  a.authoritySource==='root-safe-read-capsule'&&['capsuleDigest','controllerDigest','watchDigest','subjectDigest','identityBindingDigest'].every(k=>digest(a[k]))&&
+  a.authoritySource==='root-safe-read-capsule'&&['capsuleDigest','controllerDigest','watchDigest','subjectDigest','identityBindingDigest','walletSampleDigest','requestContextDigest'].every(k=>digest(a[k]))&&
   Number.isSafeInteger(a.generation)&&a.generation>0&&['verifiedAt','fullReconcileUntil','lastEventPollAt','watchHealthUntil','hardNotAfter'].every(k=>stamp(a[k]))&&
   block(a.latestBlock)&&block(a.finalizedBlock)&&hash(a.latestBlockHash)&&hash(a.finalizedBlockHash);
 }
@@ -44,13 +44,15 @@ export const readAdmissionDecisionMessage=d=>'Bittrees read admission decision v
 export const readAdmissionCapsuleMessage=d=>'Bittrees root Safe read admission capsule v1\n'+canonical(d);
 export const readAdmissionSubjectDigest=r=>createHash('sha256').update(canonical({version:1,project:r.project,source:r.source,
  audience:r.audience,purpose:r.purpose,subjects:r.subjects,authenticatedWallet:r.authenticatedWallet,verifiedEmails:r.verifiedEmails})).digest('hex');
+export const readAdmissionContextDigest=({subjectDigest,identityBindingDigest,capsuleDigest})=>createHash('sha256')
+ .update(canonical({subjectDigest,identityBindingDigest,capsuleDigest})).digest('hex');
 export function parseReadAdmissionRequest(input,now=Date.now()){
  if(!validRequest(input)||Math.abs(now-input.issuedAt)>15000)throw Error('Read admission request rejected');return input;
 }
 export function verifyReadAdmissionEnvelope(envelope,request,pem,now=Date.now()){
  const r=parseReadAdmissionRequest(request,now),d=envelope?.decision;
  if(!validDecision(d))throw Error('Read admission decision rejected');const a=d.assurance;
- if(canonical(d.request)!==canonical(r)||a.subjectDigest!==readAdmissionSubjectDigest(r)||!verifyEcosystemSignature(readAdmissionDecisionMessage(d),envelope.signature,pem)||
+ if(canonical(d.request)!==canonical(r)||a.subjectDigest!==readAdmissionSubjectDigest(r)||a.requestContextDigest!==readAdmissionContextDigest(a)||!verifyEcosystemSignature(readAdmissionDecisionMessage(d),envelope.signature,pem)||
     d.checkedAt>now+1000||d.checkedAt<r.issuedAt-1000||d.expiresAt<=now||d.expiresAt<=d.checkedAt||d.expiresAt-d.checkedAt>READ_ENVELOPE_MS||
     a.verifiedAt>d.checkedAt||a.fullReconcileUntil<=a.verifiedAt||a.fullReconcileUntil>a.verifiedAt+READ_RECONCILE_MS||a.fullReconcileUntil<=now||
     a.lastEventPollAt>now+1000||a.watchHealthUntil<=a.lastEventPollAt||a.watchHealthUntil>a.lastEventPollAt+READ_EVENT_HEALTH_MS||a.watchHealthUntil<=now||
