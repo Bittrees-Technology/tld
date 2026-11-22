@@ -1,3 +1,4 @@
+import {tldReadLocalFixture} from './tld-read-local-fixture.mjs';
 import {narrowReadApprover} from './narrow-read-approver-fixture.mjs';
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
@@ -9,7 +10,7 @@ import {activateLegacyEmailDelivery} from '../lib/legacy-email-delivery-lifecycl
 import {verifyLegacyEmailDeliveryExecution} from '../lib/legacy-email-delivery-proof.mjs';
 import {deliveryFixture,setupV2} from './legacy-email-delivery-fixture.mjs';
 import {ROOT} from '../lib/policy.mjs';
-import {inspectApproverDatabase as inspectDatabase,approverJob} from '../lib/read-assurance-database.mjs';
+import {inspectApproverDatabase as inspectDatabase,inspectTldPublicationDatabase,approverJob} from '../lib/read-assurance-database.mjs';
 import {createReadAssuranceRuntime} from '../lib/read-assurance-runtime.mjs';
 import {readAssuranceHttp} from '../lib/read-assurance-http.mjs';
 import metadata from '../lib/roles-read-assurance-vendor.source.json' with {type:'json'};
@@ -103,6 +104,45 @@ test('controller lock helper rejects altered body, public execution and addition
   }
  }finally{await s.db.close();}
 });
+test('canonical finalizer and ledger guard must be enabled, pinned and not publicly executable',async()=>{
+ const s=await deliveryFixture();try{
+  await narrow(s);
+  const sql=await readFile(new URL('./fixtures/read-publication-intents.sql',import.meta.url),'utf8');
+  for(const change of [
+   'GRANT EXECUTE ON FUNCTION public.roles_read_finalize_publication_intent(text,jsonb,jsonb,jsonb) TO PUBLIC',
+   'ALTER TABLE public.roles_read_publication_intents DISABLE TRIGGER roles_read_publication_intent_guard',
+   sql.replace('RETURN pid;','RETURN pid; -- altered reviewed body')
+  ]){
+   await s.db.exec('SET SESSION AUTHORIZATION postgres;'+change+';SET SESSION AUTHORIZATION tld_approver');
+   await assert.rejects(()=>inspectApproverDatabase(s.db));
+   await s.db.exec('SET SESSION AUTHORIZATION postgres;'+sql+';SET SESSION AUTHORIZATION tld_approver');
+   assert.equal((await inspectApproverDatabase(s.db)).verified,true);
+  }
+ }finally{await s.db.close();}
+});
+test('TLD local freeze guards must match the canonical source and remain enabled',async()=>{
+ const s=await tldReadLocalFixture();try{
+  assert.equal((await inspectTldPublicationDatabase(s.nativeDb)).verified,true);
+  await s.db.exec('ALTER TABLE public.tld_proposals DISABLE TRIGGER tld_frozen_read_proposal_immutable');
+  await assert.rejects(()=>inspectTldPublicationDatabase(s.nativeDb));
+ }finally{await s.db.close();}
+});
+test('new TLD objects revoke PUBLIC even with permissive defaults, preserving base app ACLs',async()=>{
+ const s=await tldReadLocalFixture({publicDefaults:true});try{
+  await s.db.exec('CREATE ROLE fixture_public_reader NOLOGIN');
+  const table=(await s.db.query(`SELECT
+   has_table_privilege('fixture_public_reader','public.tld_sessions','SELECT') AS base_session,
+   has_table_privilege('fixture_public_reader','public.tld_proposals','SELECT') AS base_proposal,
+   has_table_privilege('fixture_public_reader','public.tld_read_native_sessions','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') AS native_public,
+   has_table_privilege('fixture_public_reader','public.tld_read_publication_outbox','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') AS outbox_public`)).rows[0];
+  assert.deepEqual(table,{base_session:true,base_proposal:true,native_public:false,outbox_public:false});
+  for(const fn of ['tld_guard_read_publication_outbox()','tld_guard_frozen_read_proposal()','tld_read_finalize_publication(uuid,text,jsonb)'])
+   assert.equal((await s.db.query("SELECT has_function_privilege('fixture_public_reader',$1,'EXECUTE') AS allowed",['public.'+fn])).rows[0].allowed,false);
+  assert.equal((await inspectTldPublicationDatabase(s.nativeDb)).verified,true);
+  await s.db.exec('GRANT SELECT ON public.tld_read_publication_outbox TO PUBLIC');
+  await assert.rejects(()=>inspectTldPublicationDatabase(s.nativeDb));
+ }finally{await s.db.close();}
+});
 test('restricted publisher activates V2 and reconciles without controller UPDATE privileges',async()=>{
  const s=await setupV2();try{
   await s.db.exec(await readFile(new URL('./fixtures/legacy-email-delivery.sql',import.meta.url),'utf8'));
@@ -114,20 +154,21 @@ test('restricted publisher activates V2 and reconciles without controller UPDATE
  }finally{await s.db.close();}
 });
 test('actual vendored runtime and HTTP dispatcher review/record are native-only and never stage',async()=>{
- const s=await deliveryFixture(),previous=globalThis.fetch,fake=ensFetch();globalThis.fetch=fake.fetch;
+ const s=await deliveryFixture(),local=await tldReadLocalFixture(),previous=globalThis.fetch,fake=ensFetch();globalThis.fetch=fake.fetch;
  try{
   await narrow(s);
   const runtimeFactory=options=>createReadAssuranceRuntime({...options,dbFactory:url=>{assert.equal(url,env.TLD_ROLES_APPROVER_DATABASE_URL);return {query:(text,params)=>s.db.query(text,params)};}});
-  const session={principal:ROOT,authenticated_at:new Date().toISOString()};
-  const review=await readAssuranceHttp('controller/read-assurance/review',{method:'POST',session,env,runtimeFactory,body:{kind:'legacy-email-delivery-policy',document:s.policy}});
+  const session={principal:ROOT,authenticated_at:new Date(local.authenticatedAt)};
+  const sessionHash=local.sessionHash,tldDb=local.nativeDb;
+  const review=await readAssuranceHttp('controller/read-assurance/review',{method:'POST',session,sessionHash,tldDb,env,runtimeFactory,body:{kind:'legacy-email-delivery-policy',document:s.policy}});
   assert.equal(review.status,200);assert.equal(review.body.staged,false);assert.equal(review.body.safeTransactionHash,null);
   const body={requestId:'8ebdb2dd-8b39-4815-a5d2-02bce9f343e9',kind:'legacy-email-delivery-policy',document:s.policy,transactionData:s.f.proposal.transaction_data};
-  const saved=await readAssuranceHttp('controller/read-assurance/record',{method:'POST',session,env,runtimeFactory,body});
+  const saved=await readAssuranceHttp('controller/read-assurance/record',{method:'POST',session,sessionHash,tldDb,env,runtimeFactory,body});
   assert.equal(saved.status,200);assert.equal(saved.body.staged,false);assert.equal(saved.body.safeTxHash,s.f.proposal.safe_tx_hash);
-  const repeat=await readAssuranceHttp('controller/read-assurance/record',{method:'POST',session,env,runtimeFactory,body});assert.equal(repeat.body.id,saved.body.id);
-  assert(fake.count()>0);assert.equal((await s.db.query("SELECT count(*) AS n FROM public.tld_proposals WHERE id=$1",[body.requestId])).rows[0].n,1);
+  const repeat=await readAssuranceHttp('controller/read-assurance/record',{method:'POST',session,sessionHash,tldDb,env,runtimeFactory,body});assert.equal(repeat.body.id,saved.body.id);
+  assert.equal(fake.count(),0);assert.equal((await local.db.query("SELECT count(*) AS n FROM public.tld_proposals WHERE id=$1",[body.requestId])).rows[0].n,1);
   assert.equal((await s.db.query('SELECT revision FROM public.roles_email_delivery_head')).rows[0].revision,0);
- }finally{globalThis.fetch=previous;await s.db.close();}
+ }finally{globalThis.fetch=previous;await s.db.close();await local.db.close();}
 });
 test('restricted publisher activates the supplemental policy and cannot write the controller',async()=>{
  const s=await deliveryFixture();try{

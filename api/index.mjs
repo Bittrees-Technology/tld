@@ -1,3 +1,4 @@
+import {tldPublicationDatabase} from '../lib/tld-publication-database.mjs';
 import {readAssuranceHttp} from '../lib/read-assurance-http.mjs';
 import {readAssuranceConfigured,isReadAssuranceKind} from '../lib/read-assurance-runtime.mjs';
 import {projectRolePackageStatus, verifyProjectRoleExecution} from '../lib/project-role-review.mjs';
@@ -82,13 +83,20 @@ export default async function handler(req,res){
  if(challenge.address===ROOT)await verifyRoot();
  const sources=challenge.address===ROOT?[]:await membershipSources(),access=await accessFor(sql,state.document,challenge.address,memberships(challenge.address,sources));
  if(!access.read)throw fail('This wallet has no active TLD access.',403);
- const sid=token();await sql`INSERT INTO tld_sessions(hash,principal,expires_at,authenticated_at) VALUES(${hash(sid)},${challenge.address},now()+interval '8 hours',now())`;
+ const sid=token();
+ if(challenge.address===ROOT&&process.env.TLD_READ_ASSURANCE_ADMIN_ENABLED==='1'){
+  const proofDigest=hash(JSON.stringify({method:'tld-native-root-safe-v1',principal:ROOT,message:challenge.message,signature:body.signature}));
+  await sql.transaction([
+   sql.query("INSERT INTO public.tld_sessions(hash,principal,expires_at,authenticated_at) VALUES($1,$2,now()+interval '8 hours',now())",[hash(sid),ROOT]),
+   sql.query("INSERT INTO public.tld_read_native_sessions(session_hash,principal,authenticated_at,expires_at,method,proof_digest) SELECT hash,principal,authenticated_at,expires_at,'tld-native-root-safe-v1',$2 FROM public.tld_sessions WHERE hash=$1",[hash(sid),proofDigest])
+  ]);
+ }else await sql`INSERT INTO tld_sessions(hash,principal,expires_at,authenticated_at) VALUES(${hash(sid)},${challenge.address},now()+interval '8 hours',now())`;
  setCookie(res,'__Host-tld',sid,28800);return send(200,{ok:true});
  }
  if(route==='auth/logout'&&req.method==='POST'){await sql`DELETE FROM tld_sessions WHERE hash=${hash(cookie(req,'__Host-tld'))}`;setCookie(res,'__Host-tld','',0);suppressSso(res,origin(),'bt-sso-tld');return send(200,{ok:true});}
  const [session]=await sql`SELECT principal,authenticated_at FROM tld_sessions WHERE hash=${hash(cookie(req,'__Host-tld'))} AND expires_at>now()`;
  if(!session)throw fail('Connect and sign in to access the workspace.',401);
- if(route.startsWith('controller/read-assurance/')){const result=await readAssuranceHttp(route,{method:req.method,body,session,startedAt});return send(result.status,result.body);}
+ if(route.startsWith('controller/read-assurance/')){const result=await readAssuranceHttp(route,{method:req.method,body,session,sessionHash:hash(cookie(req,'__Host-tld')),tldDb:tldPublicationDatabase(sql),startedAt});return send(result.status,result.body);}
  const [state]=await sql`SELECT revision,document FROM tld_state WHERE singleton=true`;
  if(session.principal===ROOT)await verifyRoot();
  const sources=await membershipSources(),member=memberships(session.principal,sources),access=await accessFor(sql,state.document,session.principal,member);
