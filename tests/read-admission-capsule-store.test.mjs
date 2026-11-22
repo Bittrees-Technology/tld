@@ -181,7 +181,7 @@ test('public qualification resists search_path shadows and normalized Neon array
   assert.equal((await s.db.query('SELECT revision FROM public.roles_read_capsule_head')).rows[0].revision,1);
   assert.equal((await s.db.query('SELECT revision FROM shadow.roles_read_capsule_head')).rows[0].revision,0);
   const neon=()=>{throw Error('Only parameterized query is allowed');};
-  neon.query=async(text,params,options)=>{assert.equal(options.fullResults,true);return s.db.query(text,params);};
+  neon.query=async(text,params,options)=>{assert.equal(options.fullResults,true);const r=await s.db.query(text,params);if(text.startsWith('SELECT c.*'))for(const row of r.rows)row.revision=String(row.revision);return r;};
   const neonStore=createReadAdmissionPublicationStore({db:neon,capsule:s.capsule,readDependencies:s.readDependencies,readRootDependencies:s.readDependencies});
   assert.equal((await neonStore.reconcile(s.f.proposal,s.f.txHash)).revision,1);
  }finally {await s.db.close();}

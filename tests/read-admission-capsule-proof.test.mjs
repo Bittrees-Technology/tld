@@ -9,7 +9,7 @@ import {canonical} from '../shared/signed-action.mjs';
 import {NO_POLICY_EXPIRY} from '../shared/policy-expiry.mjs';
 import {readAdmissionCapsuleRecipe,readAdmissionRevocationRecipe} from '../lib/read-admission-capsule.mjs';
 import {RECORDED_MESSAGE_MODE,RECORDED_MESSAGE_REVIEW,recordedSafeMessageHash,verifyRecordedCapsuleExecution} from '../lib/read-admission-capsule-proof.mjs';
-const now=Date.parse('2026-11-22T12:00:00Z'),zero='0x'+'0'.repeat(40),sentinel='0x'+'0'.repeat(39)+'1';
+const now=Date.now(),zero='0x'+'0'.repeat(40),sentinel='0x'+'0'.repeat(39)+'1';
 const h=n=>'0x'+n.repeat(64),digest=v=>createHash('sha256').update(canonical(v)).digest('hex');
 const abi=parseAbi(['function execTransaction(address,uint256,bytes,uint8,uint256,uint256,uint256,address,address,bytes) returns(bool)',
  'function signMessage(bytes)','event SignMsg(bytes32 indexed msgHash)','event ExecutionSuccess(bytes32 txHash,uint256 payment)']);
@@ -65,7 +65,7 @@ test('missing recorded proof, wrong chain, log, freshness or canonical anchors f
   f=>f.receipt.logs.shift(),f=>f.receipt.logs[0].topics[1]=h('7'),
   f=>f.receipt.logs[0].removed=true,f=>f.receipt.logs[0].blockHash=h('7'),
   f=>f.receipt.logs.pop(),f=>f.transaction.blockHash=h('7'),
-  f=>f.deps.now=()=>now+60001,
+  f=>f.deps.now=()=>Date.now()+60001,
   f=>{const read=f.client.readContract;f.client.readContract=async q=>q.functionName==='signedMessages'&&q.blockNumber===101n?0n:read(q);},
   f=>{const read=f.client.readContract;f.client.readContract=async q=>q.functionName==='signedMessages'?2n:read(q);},
   f=>{const read=f.client.readContract;f.client.readContract=async q=>q.functionName==='isValidSignature'?'0xffffffff':read(q);},

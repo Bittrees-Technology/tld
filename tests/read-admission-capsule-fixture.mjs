@@ -9,11 +9,12 @@ import {canonical} from '../shared/signed-action.mjs';
 import {NO_POLICY_EXPIRY} from '../shared/policy-expiry.mjs';
 import {readAdmissionCapsuleRecipe,readAdmissionRevocationRecipe} from '../lib/read-admission-capsule.mjs';
 import {RECORDED_MESSAGE_MODE,RECORDED_MESSAGE_REVIEW,recordedSafeMessageHash,verifyRecordedCapsuleExecution} from '../lib/read-admission-capsule-proof.mjs';
-const now=Date.parse('2026-11-22T12:00:00Z'),zero='0x'+'0'.repeat(40),sentinel='0x'+'0'.repeat(39)+'1';
+const zero='0x'+'0'.repeat(40),sentinel='0x'+'0'.repeat(39)+'1';
 const h=n=>'0x'+n.repeat(64),digest=v=>createHash('sha256').update(canonical(v)).digest('hex');
 const abi=parseAbi(['function execTransaction(address,uint256,bytes,uint8,uint256,uint256,uint256,address,address,bytes) returns(bool)',
  'function signMessage(bytes)','event SignMsg(bytes32 indexed msgHash)','event ExecutionSuccess(bytes32 txHash,uint256 payment)']);
 export function fixture() {
+ const now=Date.now();
  // Official reviewed code bytes; signatures remain synthetic local fixtures.
  const review=structuredClone(RECORDED_MESSAGE_REVIEW),codes=new Map(safeCodes.contracts.map(c=>[c.address,c.code]));
  const owners=['0x'+'1'.repeat(40),'0x'+'2'.repeat(40)];
@@ -56,7 +57,7 @@ export function fixture() {
   getBlock:async input=>{
    const n=input.blockTag==='finalized'?100n:input.blockTag==='latest'?101n:input.blockNumber;
    blockReads.set(n,(blockReads.get(n)||0)+1);
-   return {number:n,hash:n===90n?blockHash:h(n===89n?'8':n===100n?'a':'b'),timestamp:BigInt(now/1000),transactions:[txHash]};
+   return {number:n,hash:n===90n?blockHash:h(n===89n?'8':n===100n?'a':'b'),timestamp:BigInt(Math.floor(Date.now()/1000)),transactions:[txHash]};
   },
   readContract:async input=>{
    readCalls.push(input);
@@ -70,6 +71,6 @@ export function fixture() {
     default:throw Error('Unexpected read');
    }
   }};
- const deps={client,review,verifyRoot:async()=>{rootChecks++;},readRootConfiguration:async()=>({configuration,digest:configDigest}),expectedRootConfigurationDigest:configDigest,now:()=>now};
+ const deps={client,review,verifyRoot:async()=>{rootChecks++;},readRootConfiguration:async()=>({configuration,digest:configDigest}),expectedRootConfigurationDigest:configDigest,now:()=>Date.now()};
  return {proposal,receipt,transaction,args,abi,client,deps,owners,codes,configuration,review,txHash,readCalls,blockReads,bind,get rootChecks(){return rootChecks;}};
 }
