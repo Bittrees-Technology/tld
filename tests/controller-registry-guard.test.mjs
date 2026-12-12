@@ -118,3 +118,8 @@ test('sync and linked Root signing checks cannot bypass the default continuity g
  assert.equal(result.checked,1);assert.match(result.outcomes[0].reason,/complete registry continuity/);
  await assert.rejects(assertControllerTransactionCurrent(sql,hash),/complete registry continuity/);
 });
+
+test('provider status errors are redacted before API/MCP can expose RPC credentials',async()=>{
+ const f=fixture();f.client.getChainId=async()=>{throw Object.assign(Error('https://rpc.example/private-secret-key'),{status:429});};
+ await assert.rejects(verifyControllerRegistry(f.document,f.digest,f),error=>error.status===503&&!error.message.includes('private-secret-key')&&!error.message.includes('rpc.example'));
+});
