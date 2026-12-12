@@ -68,7 +68,11 @@ Safe implementation references: [transaction workflow](https://docs.safe.global/
 
 ## Unsigned proposal preparation
 
-TLD checks the signed-in wallet against the active controller policy before building an unsigned proposal. The role must include `tld.proposal.prepare` in the `tld` scope with mode `roles-authoritative`. Its current grant must name the exact resource. Existing workspace access checks still apply. An Admin title, `project.admin`, Safe membership, a root session or an MCP credential alone cannot authorize preparation.
+TLD reads the active controller policy on each preparation request. During the RMA-20/RMA-21 transition, if **no role in any scope** lists the exact action `tld.proposal.prepare`, the signed-in workspace API accepts existing server-verified write or manage access. A request body cannot enable this fallback. A missing, unreadable or expired policy or a TLD suspension blocks preparation. MCP continues to require exact grants.
+
+**Policy migration.** In one policy revision, use scope `tld` in mode `roles-authoritative`, add a dedicated role with `authentication: "wallet"` and `actions: ["tld.proposal.prepare"]`, and issue unexpired grants linking each approved wallet to that role and its exact resources below. Include `shared-policy` for the controller wallet if it must prepare future migrations. Preserve existing workspace access separately. No grants are added automatically.
+
+As soon as any role lists the action, every caller needs matching grants, including the controller. An unassigned role or a role in the wrong scope also disables the fallback. Keep the action on a role in subsequent revisions, even when revoking all grants. Removing its last occurrence would restore the transition path while this code is deployed.
 
 | Operation | Required resource |
 | --- | --- |
@@ -79,7 +83,7 @@ TLD checks the signed-in wallet against the active controller policy before buil
 
 A grant for `project:crm` cannot prepare a Wallet proposal or an arbitrary root Safe call. Project identifiers are exact, with no wildcard or alias expansion. A batch needs every target. The form shows authorized projects, and the server checks the current policy again on submission. A draft cannot authorize itself. Missing grants, expiry and TLD suspension block preparation.
 
-This check adds no grants to the default template. Before rollout, separately review who should prepare each resource, including shared policy updates. Without an existing matching grant, preparation stays unavailable even to the controller. Review of saved proposals remains separate. Submission still requires a current Safe signer or proposer signature. Only current owners can confirm, and the Safe threshold, execution and finalized controller verification still apply.
+Review of saved proposals remains separate. Submission still requires a current Safe signer or proposer signature. Only current owners can confirm, and the Safe threshold, execution and finalized controller verification still apply.
 
 ## MCP preparation interface
 
