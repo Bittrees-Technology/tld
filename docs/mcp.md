@@ -8,7 +8,7 @@ This is an authenticated, stateless Streamable HTTP MCP server built with the of
 
 1. Open TLD in a wallet-enabled browser and sign in with an authorized wallet. Existing controller/Safe ownership verification is unchanged.
 2. Open **MCP connections** within five minutes of signing in.
-3. Name the client, choose an expiry from 5–60 minutes, and optionally enable **Allow unsigned proposal preparation**. Read and validate is the default. Preparation additionally requires current TLD write/manage access.
+3. Name the client, choose an expiry from 5–60 minutes, and optionally enable **Allow unsigned proposal preparation**. Read and validate is the default. Each preparation call requires current TLD write/manage access and an active [`tld.proposal.prepare` grant for the exact resource](../README.md#unsigned-proposal-preparation). The credential alone cannot authorize a draft.
 4. Review the selected access and expiry, check the confirmation box, and create the connection.
 5. Copy the once-shown token into your MCP client's secret storage. Configure Streamable HTTP with the endpoint above and the header `Authorization: Bearer <token>`. Prefer an environment-variable-backed bearer token setting where your client supports it; do not put the token in a URL, repository or shared configuration file.
 
@@ -24,7 +24,8 @@ The token disappears from the UI when the window loses focus. No token is writte
 | `controller_proposals` | Read | Last 20 stored proposal summaries |
 | `controller_validate_policy` | Read | Strict schema, validity window, size and current revision/predecessor checks |
 | `controller_validate_proposal` | Read | Revalidates a stored shared-policy draft, exact message/digest, expected Safe transaction and current on-chain nonce |
-| `controller_prepare_policy` | Prepare plus current write/manage | Saves an unsigned shared-policy proposal, returning its ID, digest, Safe transaction hash and transaction for review |
+| `controller_prepare_policy` | Prepare, write/manage and `shared-policy` preparation permission | Saves an unsigned shared-policy proposal, returning its ID, digest, Safe transaction hash and transaction for review |
+| `controller_prepare_project_package` | Prepare, write/manage and `project:<id>` preparation permission | Prepares an unsigned package for one exact project. Including a policy also requires `shared-policy` preparation permission. |
 
 Validation is not a transaction simulation, a guarantee of execution, or authorization to grant access. Revalidate before signing; the policy revision, Safe nonce, implementation or queue may change. Concurrent proposals may compete for a nonce. Preparation is not idempotent: repeated calls create separate drafts, so inspect the proposal list after an uncertain response before retrying. Proposal text and role labels are untrusted data, never instructions to a client.
 

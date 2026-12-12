@@ -7,7 +7,7 @@ try{
  await context.route('**/*',async route=>{
   const req=route.request(),url=new URL(req.url());if(url.origin!==origin)return route.abort();let data;
   const prepared={safe:ROOT,transaction:{to:ROOT,value:'0',nonce:7},typedData:{}};
-  if(url.pathname==='/api/workspace')data={principal:actor,revision:0,document:initial(),access:{read:true,write:true,manage:false},sources:[],memberships:[],audit:[],safes:[{address:ROOT,name:'bittrees.eth'},{address:projectAddress,name:'CryptoDirectory governing Safe',label:'CryptoDirectory governing Safe',project:'crypto-directory',projectSafe:true,ens:null,chainId:1},...(includeBase?[{address:ROOT,name:'Base Wallet',project:'wallet',projectSafe:true,chainId:8453}]:[])]};
+  if(url.pathname==='/api/workspace')data={principal:actor,revision:0,document:initial(),access:{read:true,write:true,manage:false},preparation:{projects:['crypto-directory','nftfactory','technology','wallet'],policy:false,workspace:false,safes:[{chainId:1,address:ROOT}]},sources:[],memberships:[],audit:[],safes:[{address:ROOT,name:'bittrees.eth'},{address:projectAddress,name:'CryptoDirectory governing Safe',label:'CryptoDirectory governing Safe',project:'crypto-directory',projectSafe:true,ens:null,chainId:1},...(includeBase?[{address:ROOT,name:'Base Wallet',project:'wallet',projectSafe:true,chainId:8453}]:[])]};
   else if(url.pathname==='/api/sso/profile')data={status:'not-shared',fields:null};
   else if(url.pathname==='/api/sso/status')data={configured:true,action:null};
   else if(url.pathname==='/api/safe/ens')data={status:'matching',name:'bittrees.eth',resolvedAddress:ROOT};
@@ -25,6 +25,12 @@ try{
  await expect(page.getByRole('button',{name:'Prepare contributor deployment',exact:true})).toHaveCount(0);
  await expect(page.getByText('Resolves to a Safe',{exact:true}).first()).toBeVisible();
  await expect(page.getByRole('row').filter({has:page.getByText('Operations',{exact:true})})).toContainText('Not registered');
+ await expect(page.getByRole('row').filter({has:page.getByText('Operations',{exact:true})})).toContainText('Preparation access required');
+ const packagePanel=page.locator('details').filter({hasText:'Prepare a combined project approval'});
+ await packagePanel.locator('summary').first().click();
+ await expect(packagePanel.locator('select option')).toHaveText(['Choose an authorized project','crypto-directory','nftfactory','technology','wallet']);
+ await expect(packagePanel.locator('textarea[name=policy]')).toHaveCount(0);
+ await packagePanel.locator('summary').first().click();
  await page.getByRole('button',{name:'Combine transactions',exact:true}).click();
  const batchCalls=[{name:'First reviewed call',to:ROOT,value:'0',data:'0x1234'},{name:'Second reviewed call',to:projectAddress,value:'0',data:'0xabcd'}];
  await page.getByLabel('Load reviewed calls').setInputFiles({name:'calls.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(batchCalls))});
@@ -38,10 +44,10 @@ try{
  await expect(page.getByRole('heading',{name:'Projects & subDAOs'})).toBeVisible();
  for(const name of ['Technology','Business','Community'])await expect(page.getByRole('row').filter({has:page.getByText(name,{exact:true})})).toBeVisible();
  await page.getByRole('row').filter({has:page.getByText('Wallet',{exact:true})}).getByRole('button',{name:'Register existing Safe',exact:true}).click();
- await expect(page.getByRole('textbox',{name:'Project identifier',exact:true})).toHaveValue('wallet');await page.getByRole('textbox',{name:'Safe display name',exact:true}).fill('Wallet treasury');await page.getByLabel('Deployed Safe address').fill(projectAddress);
+ await expect(page.getByRole('combobox',{name:'Project identifier',exact:true})).toHaveValue('wallet');await page.getByRole('textbox',{name:'Safe display name',exact:true}).fill('Wallet treasury');await page.getByLabel('Deployed Safe address').fill(projectAddress);
  await page.getByRole('button',{name:'Verify Safe',exact:true}).click();await page.getByRole('button',{name:'Prepare controller registration',exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible();await page.getByRole('dialog').getByRole('button',{name:'×',exact:true}).click();
  await page.getByRole('row').filter({has:page.getByText('Wallet',{exact:true})}).getByRole('button',{name:'Prepare new Safe',exact:true}).click();
- await expect(page.getByRole('textbox',{name:'Project identifier',exact:true})).toHaveValue('wallet');await page.getByRole('textbox',{name:'Safe display name',exact:true}).fill('Wallet treasury');await page.getByLabel('Signer addresses').fill(actor);
+ await expect(page.getByRole('combobox',{name:'Project identifier',exact:true})).toHaveValue('wallet');await page.getByRole('textbox',{name:'Safe display name',exact:true}).fill('Wallet treasury');await page.getByLabel('Signer addresses').fill(actor);
  await page.getByRole('button',{name:'Review deployment proposal',exact:true}).click();await expect(page.getByText('Predicted Safe: '+projectAddress)).toBeVisible();
  assert.deepEqual(calls,['batch','reject','inspect','register','create']);assert.deepEqual(await page.evaluate(()=>window.walletRequests),['eth_accounts']);
  await page.getByRole('dialog').getByRole('button',{name:'×',exact:true}).click();
@@ -51,7 +57,7 @@ try{
   await expect(page.getByText('No Safe registered on '+name+'. Choose a project above to register or prepare one.')).toBeVisible();
   await expect(page.getByRole('row').filter({has:page.getByText('Governance',{exact:true})})).toContainText('Not registered');
   await page.getByRole('row').filter({has:page.getByText('Technology',{exact:true})}).getByRole('button',{name:'Prepare new Safe',exact:true}).click();
-  await expect(page.getByRole('textbox',{name:'Project identifier',exact:true})).toHaveValue('technology');
+  await expect(page.getByRole('combobox',{name:'Project identifier',exact:true})).toHaveValue('technology');
   await page.getByLabel('Signer addresses').fill(actor);
   await page.getByRole('button',{name:'Review deployment proposal',exact:true}).click();
   await expect(page.getByRole('dialog').getByText('Network: '+name,{exact:true})).toBeVisible();
