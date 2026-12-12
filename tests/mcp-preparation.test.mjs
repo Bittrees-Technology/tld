@@ -1,3 +1,4 @@
+import {registryFixture} from './helpers/controller-registry-fixture.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
@@ -63,6 +64,7 @@ test("Actual controller preparation saves only an unsigned proposal; shared auth
       ROOT,
       state,
       {
+        ...registryFixture,
         verify: async () => {
           rootChecked = true;
         },
@@ -78,6 +80,7 @@ test("Actual controller preparation saves only an unsigned proposal; shared auth
       },
     );
     const deps = {
+      ...registryFixture,
       verify: async () => {},
       transaction: async () => ({
         safeTxHash: proposal.safeTxHash,

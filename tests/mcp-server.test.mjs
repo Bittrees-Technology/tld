@@ -1,3 +1,4 @@
+import {registryFixture} from './helpers/controller-registry-fixture.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -130,7 +131,7 @@ test("Policy validation checks current revision, schema and expiry without writi
       ? [{ revision: 0, digest: null }]
       : [];
   };
-  const result = await validateSharedPolicy(sql, p);
+  const result = await validateSharedPolicy(sql, p, undefined, registryFixture);
   assert.equal(result.approvalRequired, true);
   assert.ok(queries.every((q) => q.trim().startsWith("SELECT")));
   for (const bad of [

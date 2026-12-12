@@ -159,7 +159,7 @@ try {
   await expect(page.getByText('Execution is not finalized yet.',{exact:true}).first()).toBeVisible();
   assert.equal(activated,false);
   await pending.getByRole('button',{name:'Verify finality & enforce'}).click();
-  await expect(pending).toContainText('Enforced');assert.equal(pendingChecks,2);assert.equal(activated,true);
+  await expect(pending).toContainText('Applied · registry recheck required');assert.equal(pendingChecks,2);assert.equal(activated,true);
   await page.setViewportSize({width:390,height:844});
   await expect(page.getByLabel('Policy document',{exact:true})).toBeVisible();
   assert.deepEqual(errors,[]);

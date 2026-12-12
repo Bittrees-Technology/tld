@@ -1,3 +1,4 @@
+import {registryFixture} from './helpers/controller-registry-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prepareController, prepareProjectPackage } from '../lib/controller.mjs';
@@ -75,7 +76,7 @@ test('workspace hints and controller builders use server access only until migra
     {legacyAccess: true, verify: async () => { throw stop; }});
   await assert.rejects(controller(), error => error === stop);
   const project = () => prepareProjectPackage(sql, input, ROOT, state,
-    {legacyAccess: true, prepare: async () => 'unsigned'});
+    {...registryFixture,legacyAccess: true, prepare: async () => 'unsigned'});
   assert.equal(await project(), 'unsigned');
   active.roles[0].actions.push('tld.proposal.prepare');
   await assert.rejects(controller(), denied);
@@ -113,10 +114,10 @@ test('exact-project preparation reaches only the unsigned builder and rechecks a
     assert.equal(workspace, state);
     return {id: 'unsigned'};
   };
-  assert.deepEqual(await prepareProjectPackage(sql, input, actor, state, {prepare}), {id: 'unsigned'});
-  await assert.rejects(prepareProjectPackage(sql, {...input, document: active}, actor, state, {prepare}), denied);
+  assert.deepEqual(await prepareProjectPackage(sql, input, actor, state, {...registryFixture,prepare}), {id: 'unsigned'});
+  await assert.rejects(prepareProjectPackage(sql, {...input, document: active}, actor, state, {...registryFixture,prepare}), denied);
   active.grants = [];
-  await assert.rejects(prepareProjectPackage(sql, input, actor, state, {prepare}), denied);
+  await assert.rejects(prepareProjectPackage(sql, input, actor, state, {...registryFixture,prepare}), denied);
   assert.equal(calls, 1);
 });
 
@@ -129,6 +130,7 @@ test('a project grant allows an unsigned controller draft for that project only'
   };
   const action = {type: 'project.update', project: 'crm', label: 'CRM', ens: input.ens, website: null};
   const result = await prepareController(sql, {kind: 'workspace-action', action}, actor, state, {
+    ...registryFixture,
     verify: async () => {},
     transaction: async () => ({safe: ROOT, safeTxHash: 'unsigned', transaction: {nonce: 1}}),
   });

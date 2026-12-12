@@ -1,3 +1,4 @@
+import {registryFixture} from './helpers/controller-registry-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -42,9 +43,9 @@ test('controller review, default drafts and activation storage retain the exact 
   if(q.includes('roles_administration'))return [{document:{}}];
   if(q.includes('WITH advanced')){writes++;stored=values.map(v=>{try{return typeof v==='string'?JSON.parse(v):null}catch{return null}}).find(v=>v?.personalWorkflows);return [{revision:2}];}
   throw Error('Unexpected SQL');};
- const reviewed=await validateSharedPolicy(sql,document);assert.equal(reviewed.digest,digest);assert.deepEqual(reviewed.document,document);assert.equal(writes,0);
- await activateController(sql,'synthetic','0x'+'8'.repeat(64),{verify:async()=>({transactionHash:'synthetic-proof'}),verifyRegistry:async()=>null});assert.equal(writes,1);assert.deepEqual(stored,document);
- proposal.message+='tampered';await assert.rejects(()=>activateController(sql,'synthetic','0x'+'8'.repeat(64),{verify:async()=>({}),verifyRegistry:async()=>null}),/Stored policy mismatch/);assert.equal(writes,1);
+ const reviewed=await validateSharedPolicy(sql,document,undefined,registryFixture);assert.equal(reviewed.digest,digest);assert.deepEqual(reviewed.document,document);assert.equal(writes,0);
+ await activateController(sql,'synthetic','0x'+'8'.repeat(64),{...registryFixture,verify:async()=>({transactionHash:'synthetic-proof'}),verifyRegistry:async()=>null});assert.equal(writes,1);assert.deepEqual(stored,document);
+ proposal.message+='tampered';await assert.rejects(()=>activateController(sql,'synthetic','0x'+'8'.repeat(64),{...registryFixture,verify:async()=>({}),verifyRegistry:async()=>null}),/Stored policy mismatch/);assert.equal(writes,1);
  const draft=await defaultPolicy(async parts=>parts.join('?').includes('SELECT revision,digest')?[{revision:2,digest}]:[{document,digest}]);assert.deepEqual(draft.personalWorkflows,feature);
  const bootstrap=buildBootstrapPolicy({revision:2,digest,document},[],now);assert.deepEqual(bootstrap.personalWorkflows,feature);
 });
