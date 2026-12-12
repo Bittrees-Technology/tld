@@ -102,6 +102,7 @@ export default async function handler(req,res){
  if(session.principal===ROOT)await verifyRoot();
  const sources=await membershipSources(),member=memberships(session.principal,sources),access=await accessFor(sql,state.document,session.principal,member);
  if(!access.read)throw fail('Access is paused, revoked, or no longer verified.',403);
+ const preparationAccess={legacyAccess:Boolean(access.write||access.manage)};
  if(route==='mcp/connections'&&req.method==='GET')return send(200,{items:await listMcpCredentials(sql,session.principal),canPrepare:Boolean(access.write||access.manage)});
  if(route==='mcp/connections'&&req.method==='POST')return send(200,await issueMcpCredential(sql,hash(cookie(req,'__Host-tld')),body));
  if(route==='mcp/revoke'&&req.method==='POST')return send(200,await revokeMcpCredential(sql,session.principal,body.id));
@@ -121,7 +122,7 @@ export default async function handler(req,res){
  if(route==='safe/inspect'&&req.method==='POST')return send(200,await inspectProjectSafe(body));
  if(route==='safe/create'&&req.method==='POST'){
   if(!access.write&&!access.manage)throw fail('Preparation access required',403);
-  await requirePreparation(sql,session.principal,[projectResource(body.project)]);
+  await requirePreparation(sql,session.principal,[projectResource(body.project)],preparationAccess);
   return send(200,await prepareProjectSafe(body));
  }
  if(route==='safe/dashboard'&&req.method==='GET'){
@@ -132,7 +133,7 @@ export default async function handler(req,res){
  if(['safe/describe','safe/prepare'].includes(route)&&req.method==='POST'){
   // Both routes build signing data from caller input. Stored proposal review is separate.
   const target=safeResource(registeredSafes(state.document),safeNetwork().id,body.safe);
-  await requirePreparation(sql,session.principal,[target]);
+  await requirePreparation(sql,session.principal,[target],preparationAccess);
   if(route==='safe/prepare')return send(200,await prepareTransaction(body));
   const tx=await describeTransaction(body.safe,body.transaction);
   if(safeNetwork().id===1&&body.safe.toLowerCase()===ROOT)await assertControllerTransactionCurrent(sql,tx.safeTxHash);
@@ -170,8 +171,8 @@ export default async function handler(req,res){
  }
  if(route==='controller/administration-template'&&req.method==='POST'){if(!access.write&&!access.manage)throw fail('Write access required',403);return send(200,{document:administrationTemplate(await defaultPolicy(sql),body),safeApprovalRequired:true});}
  if(route==='controller/validate'&&req.method==='POST')return send(200,await validateSharedPolicy(sql,body.document,body.registryTransition));
- if(route==='controller/package'&&req.method==='POST'){if(!access.write&&!access.manage)throw fail('Write access required',403);return send(200,await prepareProjectPackage(sql,body,session.principal,state));}
- if(route==='controller/prepare'&&req.method==='POST'){if(!access.write&&!access.manage)throw fail('Write access required',403);return send(200,await prepareController(sql,body,session.principal,state));}
+ if(route==='controller/package'&&req.method==='POST'){if(!access.write&&!access.manage)throw fail('Write access required',403);return send(200,await prepareProjectPackage(sql,body,session.principal,state,preparationAccess));}
+ if(route==='controller/prepare'&&req.method==='POST'){if(!access.write&&!access.manage)throw fail('Write access required',403);return send(200,await prepareController(sql,body,session.principal,state,preparationAccess));}
  if(route==='controller/sync'&&req.method==='POST')return send(200,await synchronizeController(sql));
  if(route==='controller/activate'&&req.method==='POST'){
  if(typeof body.id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.id))throw fail('Choose a saved controller approval');

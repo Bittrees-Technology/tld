@@ -30,6 +30,60 @@ function database(document) {
   };
 }
 
+test('legacy preparation requires explicit server access and a current, unsuspended policy', async () => {
+  const active = policy(['workspace'], ['site.write', 'tld.proposal.prepare.preview']);
+  const sql = database(active), target = ['shared-policy'];
+  await requirePreparation(sql, ROOT, target, {legacyAccess: true});
+  await assert.rejects(requirePreparation(sql, ROOT, target), denied);
+  await assert.rejects(requirePreparation(sql, actor, target, {legacyAccess: false}), denied);
+  await assert.rejects(requirePreparation(sql, actor, [], {legacyAccess: true}), denied);
+  for (const invalid of [null, {...active, expiresAt: '2000-01-01T00:00:00Z'},
+    {...active, suspensions: [{scope: 'tld', principal: actor}]}]) {
+    await assert.rejects(requirePreparation(database(invalid), actor, target, {legacyAccess: true}), denied);
+  }
+});
+
+test('any role naming the exact action ends legacy access, including for the controller', async () => {
+  const active = policy(['workspace'], ['roles.manage']);
+  const sql = database(active), legacy = {legacyAccess: true}, target = ['project:crm'];
+  await requirePreparation(sql, actor, target, legacy);
+  active.roles.push({...active.roles[0], id: 'preparer', actions: ['tld.proposal.prepare']});
+  await assert.rejects(requirePreparation(sql, actor, target, legacy), denied);
+  await assert.rejects(requirePreparation(sql, ROOT, target, legacy), denied);
+  active.grants.push({principal: actor, role: 'preparer', resources: target, expiresAt: expiry});
+  await requirePreparation(sql, actor, target);
+  await requirePreparation(sql, actor, target, legacy);
+  await assert.rejects(requirePreparation(sql, actor, ['project:wallet'], legacy), denied);
+  await assert.rejects(requirePreparation(sql, actor, [...target, 'project:wallet'], legacy), denied);
+  const otherScope = policy(target, ['tld.proposal.prepare'], 'ecosystem.crm');
+  await assert.rejects(requirePreparation(database(otherScope), actor, target, legacy), denied);
+});
+
+test('workspace hints and controller builders use server access only until migration', async () => {
+  const active = policy(['workspace'], ['site.write']), sql = database(active);
+  const safes = registeredSafes(state.document);
+  const options = await preparationOptions(sql, ROOT, {manage: true}, safes);
+  assert.ok(options.policy && options.workspace && options.projects.includes('crm'));
+  assert.ok(options.safes.some(s => s.address === ROOT));
+  assert.deepEqual(await preparationOptions(sql, actor, {write: false, manage: false}, safes),
+    {projects: [], workspace: false, policy: false, safes: []});
+  const request = {kind: 'workspace-action', action: {type: 'project.update', project: 'crm',
+    label: 'CRM', ens: input.ens, website: null}, legacyAccess: true};
+  await assert.rejects(prepareController(sql, request, ROOT, state, {verify: assert.fail}), denied);
+  const stop = Error('reached controller verification');
+  const controller = () => prepareController(sql, request, ROOT, state,
+    {legacyAccess: true, verify: async () => { throw stop; }});
+  await assert.rejects(controller(), error => error === stop);
+  const project = () => prepareProjectPackage(sql, input, ROOT, state,
+    {legacyAccess: true, prepare: async () => 'unsigned'});
+  assert.equal(await project(), 'unsigned');
+  active.roles[0].actions.push('tld.proposal.prepare');
+  await assert.rejects(controller(), denied);
+  await assert.rejects(project(), denied);
+  assert.deepEqual(await preparationOptions(sql, ROOT, {manage: true}, safes),
+    {projects: [], workspace: false, policy: false, safes: []});
+});
+
 test('project package rejects cross-project grants, generic Admin and missing TLD authority before preparation', async () => {
   const expired = policy();
   expired.grants[0].expiresAt = '2000-01-01T00:00:00Z';
