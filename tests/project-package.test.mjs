@@ -1,3 +1,4 @@
+import {registryFixture} from './helpers/controller-registry-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PGlite} from '@electric-sql/pglite';
@@ -47,10 +48,10 @@ for(const withPolicy of [false,true])test('atomic package activation '+(withPoli
  try{
  await sql`INSERT INTO tld_state VALUES(true,0,${JSON.stringify(state)}::jsonb)`;
  await sql`INSERT INTO tld_proposals(id,actor,payload,message,digest,safe_tx_hash,transaction_data) VALUES(${proposal.id},${ROOT},${JSON.stringify(payload)}::jsonb,${proposal.message},'digest','hash','{}')`;
- await assert.rejects(activatePackage(sql,proposal,proof,{verifyState:async()=>{throw Error('wrong ENS')}}),/wrong ENS/);
+ await assert.rejects(activatePackage(sql,proposal,proof,{...registryFixture,verifyState:async()=>{throw Error('wrong ENS')}}),/wrong ENS/);
  assert.equal((await sql`SELECT revision FROM tld_state`)[0].revision,0);
- if(withPolicy){await sql`UPDATE roles_authority_head SET revision=2`;await assert.rejects(activatePackage(sql,proposal,proof,{verifyState:async()=>true}),/changed/);assert.equal((await sql`SELECT revision FROM tld_state`)[0].revision,0);await sql`UPDATE roles_authority_head SET revision=0`;}
- const result=await activatePackage(sql,proposal,proof,{verifyState:async()=>true});assert.equal(result.status,'activated');
+ if(withPolicy){await sql`UPDATE roles_authority_head SET revision=2`;await assert.rejects(activatePackage(sql,proposal,proof,{...registryFixture,verifyState:async()=>true}),/changed/);assert.equal((await sql`SELECT revision FROM tld_state`)[0].revision,0);await sql`UPDATE roles_authority_head SET revision=0`;}
+ const result=await activatePackage(sql,proposal,proof,{...registryFixture,verifyState:async()=>true});assert.equal(result.status,'activated');
  const updated=(await sql`SELECT document FROM tld_state`)[0].document;
  assert.deepEqual(updated.grants,state.grants);assert.deepEqual(updated.roles,state.roles);assert.deepEqual(updated.permissions,state.permissions);assert.equal(updated.projectSafes[0].address,address);
  assert.equal((await sql`SELECT revision FROM roles_authority_head`)[0].revision,withPolicy?1:0);
