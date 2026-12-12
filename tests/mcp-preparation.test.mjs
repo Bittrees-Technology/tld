@@ -6,6 +6,7 @@ import {
   prepareController,
   validatePreparedPolicy,
 } from "../lib/controller.mjs";
+import { policyDigest } from "../lib/shared-authority.mjs";
 import { ROOT, initial } from "../lib/policy.mjs";
 test("Actual controller preparation saves only an unsigned proposal; shared authority and workspace do not change", async () => {
   const pg = new PGlite();
@@ -40,10 +41,25 @@ test("Actual controller preparation saves only an unsigned proposal; shared auth
         grants: [],
         suspensions: [],
       };
+    // A proposed document cannot authorize its own preparation, even for the controller.
+    await assert.rejects(
+      prepareController(sql, { kind: "shared-policy", document }, ROOT, state),
+      { status: 403 },
+    );
+    const active = {
+      ...document,
+      scopes: [{ id: "tld", domain: "bittrees.eth", mode: "roles-authoritative" }],
+      roles: [{ id: "preparer", scope: "tld", actions: ["tld.proposal.prepare"], authentication: "wallet" }],
+      grants: [{ id: "test", principal: ROOT, role: "preparer", resources: ["shared-policy"], expiresAt: document.expiresAt }],
+    };
+    const digest = policyDigest(active);
+    await sql`INSERT INTO roles_authority_policies VALUES(${digest},${JSON.stringify(active)}::jsonb)`;
+    await sql`UPDATE roles_authority_head SET revision=1,digest=${digest}`;
+    const next = { ...document, revision: 2, previousDigest: digest, nonce: "b".repeat(64) };
     let rootChecked = false;
     const proposal = await prepareController(
       sql,
-      { kind: "shared-policy", document },
+      { kind: "shared-policy", document: next },
       ROOT,
       state,
       {
@@ -98,14 +114,8 @@ test("Actual controller preparation saves only an unsigned proposal; shared auth
     assert.equal(stored.actor, ROOT);
     assert.equal(stored.status, "prepared");
     assert.equal(stored.proof, null);
-    assert.equal(
-      (await sql`SELECT revision FROM roles_authority_head`)[0].revision,
-      0,
-    );
-    assert.equal(
-      (await sql`SELECT count(*) FROM roles_authority_policies`)[0].count,
-      0,
-    );
+    assert.deepEqual(await sql`SELECT revision,digest FROM roles_authority_head`, [{ revision: 1, digest }]);
+    assert.deepEqual(await sql`SELECT digest,document FROM roles_authority_policies`, [{ digest, document: active }]);
     assert.deepEqual(
       (await sql`SELECT revision,document FROM tld_state`)[0],
       state,

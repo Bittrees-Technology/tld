@@ -154,3 +154,19 @@ test('project package preparation has the same scope and current access gates an
  }
  assert.equal(called,1);
 });
+
+test('MCP prepare scope and generic manage access alone cannot prepare a package or policy', async () => {
+  const {client, close} = await connected({...identity, access: {read: true, manage: true}});
+  try {
+    for (const [name, args] of [
+      ['controller_prepare_project_package', {project: 'crm', label: 'CRM', ens: 'crm.bittrees.eth', createSafe: true}],
+      ['controller_prepare_policy', {document: {}}],
+    ]) {
+      const result = await client.callTool({name, arguments: args});
+      assert.equal(result.isError, true);
+      assert.match(result.content[0].text, /Explicit TLD proposal preparation access required/);
+    }
+  } finally {
+    await close();
+  }
+});

@@ -1,3 +1,4 @@
+import {preparationOptions,projectResource,requirePreparation,safeResource} from '../lib/proposal-authority.mjs';
 import {tldPublicationDatabase} from '../lib/tld-publication-database.mjs';
 import {readAssuranceHttp} from '../lib/read-assurance-http.mjs';
 import {readAssuranceConfigured,isReadAssuranceKind} from '../lib/read-assurance-runtime.mjs';
@@ -118,14 +119,25 @@ export default async function handler(req,res){
  }
  if(route==='safe/ens'&&req.method==='GET')return send(200,await safeEnsStatus(new URL(req.url,origin()).searchParams.get('safe')));
  if(route==='safe/inspect'&&req.method==='POST')return send(200,await inspectProjectSafe(body));
- if(route==='safe/create'&&req.method==='POST'){if(!access.write&&!access.manage)throw fail('Preparation access required',403);return send(200,await prepareProjectSafe(body));}
+ if(route==='safe/create'&&req.method==='POST'){
+  if(!access.write&&!access.manage)throw fail('Preparation access required',403);
+  await requirePreparation(sql,session.principal,[projectResource(body.project)]);
+  return send(200,await prepareProjectSafe(body));
+ }
  if(route==='safe/dashboard'&&req.method==='GET'){
  const q=new URL(req.url,origin()).searchParams;const offset=Number(q.get('offset')||0);if(!Number.isSafeInteger(offset)||offset<0||offset>10000)throw fail('Invalid page');return send(200,await safeDashboard(String(q.get('safe')).toLowerCase(),q.get('view')==='history'?'history':'pending',offset));
  }
  if(route==='safe/receipt'&&req.method==='POST'){const result=await executionReceipt(body);if(result.status!=='pending')invalidateSafeObservations();return send(200,result);}
  if(route==='safe/detail'&&req.method==='POST')return send(200,await transactionDetail(String(body.safe).toLowerCase(),body.hash));
- if(route==='safe/describe'&&req.method==='POST'){const tx=await describeTransaction(body.safe,body.transaction);if(safeNetwork().id===1&&body.safe?.toLowerCase()===ROOT)await assertControllerTransactionCurrent(sql,tx.safeTxHash);return send(200,tx);}
- if(route==='safe/prepare'&&req.method==='POST')return send(200,await prepareTransaction(body));
+ if(['safe/describe','safe/prepare'].includes(route)&&req.method==='POST'){
+  // Both routes build signing data from caller input. Stored proposal review is separate.
+  const target=safeResource(registeredSafes(state.document),safeNetwork().id,body.safe);
+  await requirePreparation(sql,session.principal,[target]);
+  if(route==='safe/prepare')return send(200,await prepareTransaction(body));
+  const tx=await describeTransaction(body.safe,body.transaction);
+  if(safeNetwork().id===1&&body.safe.toLowerCase()===ROOT)await assertControllerTransactionCurrent(sql,tx.safeTxHash);
+  return send(200,tx);
+ }
  if(route==='safe/delegate-prepare'&&req.method==='POST')return send(200,delegateTypedData(body.delegate));
  if(['safe/propose','safe/confirm','safe/execute','safe/delegate'].includes(route)&&req.method==='POST'){
  if(safeNetwork().id===1&&body.safe?.toLowerCase()===ROOT&&route!=='safe/delegate'){const hash=route==='safe/propose'?(await describeTransaction(body.safe,body.transaction)).safeTxHash:body.hash;await assertControllerTransactionCurrent(sql,hash);}
@@ -169,7 +181,9 @@ export default async function handler(req,res){
  }
  if(route==='workspace'&&req.method==='GET'){
  const audit=await sql`SELECT actor,action,revision,created_at FROM tld_audit ORDER BY revision DESC LIMIT 100`;
- return send(200,{...state,principal:session.principal,access,memberships:member,sources:displaySources(sources),audit,safes:registeredSafes(state.document),controller:{name:'bittrees.eth',address:ROOT}});
+ const safes=registeredSafes(state.document);
+ const preparation=await preparationOptions(sql,session.principal,access,safes);
+ return send(200,{...state,principal:session.principal,access,preparation,memberships:member,sources:displaySources(sources),audit,safes,controller:{name:'bittrees.eth',address:ROOT}});
  }
  if(route==='action'&&req.method==='POST'){
  if(body.action?.type!=='entry.create')throw fail('Role changes require a controller transaction. Prepare an approval in Controller policies.',403);

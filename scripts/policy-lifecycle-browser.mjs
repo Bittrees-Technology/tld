@@ -31,6 +31,7 @@ try {
         revision: 0,
         document: initial(),
         principal: ROOT,
+        preparation: {projects: [], policy: true, workspace: false, safes: []},
         access: {
           read: true,
           write: true,

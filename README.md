@@ -34,6 +34,7 @@ A cron checks two pending proposals every five minutes in fair last-checked orde
 | Scope | Connected operations | Resource |
 | --- | --- | --- |
 | tld | site.read, site.write, roles.manage | workspace |
+| tld | tld.proposal.prepare | Exact target listed under [Unsigned proposal preparation](#unsigned-proposal-preparation) |
 | roles | directory.read | directory |
 | gov | community.roles.manage, community.moderation.manage, rooms.manage, rooms.propose | community-registry |
 | research | same community/room operations | community-registry |
@@ -64,6 +65,21 @@ Set `.env.local` from `.env.example`; `npm ci`, `npm run db:migrate`, `node --en
 - Gov/Research signed-registry tests and Roles/Capital suites validate source authorization and replay controls. Production smoke checks cannot replace the user's first real wallet signature and policy approval.
 
 Safe implementation references: [transaction workflow](https://docs.safe.global/sdk/api-kit/guides/propose-and-confirm-transactions), [API Kit](https://docs.safe.global/sdk/api-kit), [delegate removal](https://docs.safe.global/reference-sdk-api-kit/removesafedelegate).
+
+## Unsigned proposal preparation
+
+TLD checks the signed-in wallet against the active controller policy before building an unsigned proposal. The role must include `tld.proposal.prepare` in the `tld` scope with mode `roles-authoritative`. Its current grant must name the exact resource. Existing workspace access checks still apply. An Admin title, `project.admin`, Safe membership, a root session or an MCP credential alone cannot authorize preparation.
+
+| Operation | Required resource |
+| --- | --- |
+| Combined project package, Safe creation, registration, assignment update or project details | `project:<id>` for each affected project, such as `project:crm` |
+| Shared policy proposal | `shared-policy`, also required when a project package includes a policy |
+| TLD workspace governance proposal | `workspace` |
+| Direct Safe transaction, including rejection or signer changes | `project:<id>` from the registered network and Safe address, or `root-safe` for the Ethereum controller |
+
+A grant for `project:crm` cannot prepare a Wallet proposal or an arbitrary root Safe call. Project identifiers are exact, with no wildcard or alias expansion. A batch needs every target. The form shows authorized projects, and the server checks the current policy again on submission. A draft cannot authorize itself. Missing grants, expiry and TLD suspension block preparation.
+
+This check adds no grants to the default template. Before rollout, separately review who should prepare each resource, including shared policy updates. Without an existing matching grant, preparation stays unavailable even to the controller. Review of saved proposals remains separate. Submission still requires a current Safe signer or proposer signature. Only current owners can confirm, and the Safe threshold, execution and finalized controller verification still apply.
 
 ## MCP preparation interface
 
